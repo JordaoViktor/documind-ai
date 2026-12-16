@@ -3,7 +3,7 @@ API_DIR := apps/api
 WEB_FILTER := --filter @documind/web
 COMPOSE := docker compose -f infra/compose.yaml --env-file .env
 
-.PHONY: bootstrap up down dev migrate seed lint typecheck test test-integration test-security test-e2e eval smoke reset-local api worker dispatcher
+.PHONY: bootstrap up down dev migrate seed lint typecheck test test-integration test-security test-e2e eval smoke smoke-rag reset-local api worker dispatcher
 
 bootstrap:
 	@bash scripts/bootstrap
@@ -64,6 +64,9 @@ eval:
 
 smoke:
 	uv run --directory $(API_DIR) python ../../scripts/smoke_ingestion.py
+
+smoke-rag:
+	uv run --directory $(API_DIR) python ../../scripts/smoke_rag.py
 
 reset-local:
 	@read -r -p "This deletes local Redis volume and resets local Supabase. Type 'reset-local' to continue: " ans; \

@@ -25,9 +25,9 @@ This document tracks the threat model and controls; phases are noted.
 | Role escalation | Only owner can mutate memberships; members cannot add themselves to a workspace | Phase 1 implemented/tested |
 | Conversation privacy | Owner-only policies; second user cannot read conversation/messages | Phase 1 implemented/tested |
 | Malicious upload / path traversal | Extension + magic-byte validation, 20 MiB cap, 200-page cap, UTF-8 check, encrypted/scan-only/invalid rejection, server-generated IDs, sanitized titles, bounded temp files, private caller-scoped Storage upload | Phase 2 implemented/tested |
-| Prompt injection in documents | Read-only RAG graph, delimited untrusted evidence, no tools, citation validation | Phase 3 pending |
-| SSRF | Model/Ollama URLs server-configured only; no user-supplied URLs | Phase 3 pending |
-| Denial of service | Upload size/page/extraction bounds, worker leases/time limits, bounded batch embeddings; per-user rate limits pending Phase 5 | Phase 2 partial |
+| Prompt injection in documents | Read-only RAG graph, delimited/escaped untrusted evidence, no tools/network actions, structured answer validation, server-assembled citations, bounded context/retries | Phase 3 implemented/tested |
+| SSRF | Ollama base URL, model name and worker/dispatcher URLs are server configuration only; retrieval is workspace-scoped RPC | Phase 3 implemented |
+| Denial of service | Upload size/page/extraction bounds, worker leases/time limits, bounded batch embeddings, bounded retrieval top_k/context/output, single in-process inference semaphore; per-user rate limits pending Phase 5 | Phase 2/3 partial |
 | Secret leakage | SecretStr settings, `.env` ignored, no token logging, security tests for error shape | Phase 0/1 baseline; expand Phase 5 |
 | Deletion races | `deleting` state first, jobs/outbox cancelled, Storage removed, doc row cascade, worker completion checks lease/state and never reactivates deleted docs | Phase 2 implemented/tested |
 
@@ -36,6 +36,11 @@ This document tracks the threat model and controls; phases are noted.
   with Playwright in Phase 4. Backend auth sign-in and token validation are tested.
 - Invitation flow and last-owner protection are not implemented yet.
 - Local Supabase binds services broadly by default; local only, never expose publicly.
+- Retrieval RPC checks membership, requested document IDs, ready status and active
+  versions; chunk access is re-verified before persisting final citations.
+- Prompt injection is mitigated by treating retrieved text as escaped untrusted data
+  and constraining the LLM to structured JSON with citation validation; it is not
+  claimed to be completely unsolvable. Grounding quality is evaluated separately.
 - Worker/dispatcher connect with the local Postgres URL and call only narrow
   `private.*` security-definer RPCs (leases, retries, atomic completion). Separate
   least-privilege login roles are a Phase 5 hardening item; Storage service-role key

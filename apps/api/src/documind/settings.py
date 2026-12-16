@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     llm_provider: Literal["ollama", "fake"] = "ollama"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:8b"
+    llm_max_output_tokens: int = Field(default=512, ge=64, le=4096)
+    llm_temperature: float = Field(default=0.0, ge=0.0, le=1.0)
+    llm_timeout_seconds: float = Field(default=120.0, ge=5.0, le=600.0)
+    llm_disable_thinking: bool = True
+    retrieval_top_k: int = Field(default=8, ge=1, le=20)
+    retrieval_min_similarity: float = Field(default=0.72, ge=0.0, le=1.0)
+    graph_max_retries: int = Field(default=1, ge=0, le=1)
+    max_question_chars: int = Field(default=2000, ge=1, le=4000)
+    max_context_chars: int = Field(default=8000, ge=500, le=50000)
+    sse_heartbeat_seconds: float = Field(default=10.0, ge=0.5, le=60.0)
+    message_history_limit: int = Field(default=200, ge=1, le=500)
 
     embedding_provider: Literal["sentence_transformers", "fake"] = "sentence_transformers"
     embedding_model: str = "intfloat/multilingual-e5-small"

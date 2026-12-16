@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from documind import __version__
+from documind.api.chat import router as chat_router
 from documind.api.documents import jobs_router
 from documind.api.documents import router as documents_router
 from documind.api.errors import AppError
@@ -115,6 +116,7 @@ def create_app() -> FastAPI:
     app.include_router(workspaces_router)
     app.include_router(documents_router)
     app.include_router(jobs_router)
+    app.include_router(chat_router)
     return app
 
 
