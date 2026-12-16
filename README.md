@@ -115,7 +115,9 @@ documind-ai/
 - [x] Phase 3 — Embeddings, semantic retrieval and LangGraph RAG
 - [x] Phase 4 — Web dashboard, streaming chat and source references
 - [x] Phase 5 — Security, automated evaluations, observability and CI
-- [ ] Phase 6 — Optional AWS infrastructure and deployment documentation
+- [x] Phase 6 — Optional AWS Terraform scaffold and Vercel deployment guardrails (nothing provisioned)
+
+Phase 6 is **study-only**: no Terraform apply/deploy job, no cloud credentials in CI, and no Vercel/AWS resources are created. CI runs only local validation and Docker builds.
 
 ## Getting started
 

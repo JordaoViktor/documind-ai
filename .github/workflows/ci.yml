@@ -130,6 +130,25 @@ jobs:
           docker compose -f infra/compose.yaml down
           supabase stop --no-backup
 
+  terraform:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra/terraform/aws
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Format check
+        run: terraform fmt -check -recursive
+      - name: Init without backend
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate
+
   docker:
     name: Docker image build
     runs-on: ubuntu-latest

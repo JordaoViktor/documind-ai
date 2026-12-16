@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    app_env: Literal["local", "test", "ci", "production"] = "local"
+    app_env: Literal["local", "test", "ci", "dev", "staging", "production"] = "local"
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
     web_origin: str = "http://localhost:3000"

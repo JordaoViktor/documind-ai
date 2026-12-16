@@ -150,9 +150,42 @@ Verification:
   cross-tenant 0, p50 474 ms / p95 4059 ms (see docs/evaluation.md).
 
 Notes / blockers:
-- CI workflow and Docker image builds were added but not executed on GitHub from this
-  local session; Dockerfiles not built locally due disk headroom.
+- CI workflow validated locally and executed green on GitHub (run 49933226382:
+  backend, frontend, integration/security, Playwright E2E and Docker image build all
+  success); Docker API/web images also built locally as `documind-api:ci` and
+  `documind-web:ci`.
 - In-process rate limiter/metrics are single-instance; shared store is future work.
 - Real qwen3:8b could not be pulled due disk space; qwen3:4b used locally.
-- Phase 6 (AWS Terraform/Vercel) is optional, requires explicit approval and was not
-  provisioned.
+
+## Phase 6 — Optional cloud scaffold
+
+Status: SCAFFOLDED (verified with Terraform fmt/validate; NOT provisioned)
+
+Deliverables:
+- `infra/terraform/aws/`: optional AWS ECS Fargate runtime for API, worker, dispatcher
+  and reconciler + ALB + ElastiCache Redis (TLS) + ECR + Secrets Manager + VPC/NAT +
+  CloudWatch logs + least-privilege ECS roles. Uses Supabase Cloud for Auth/Postgres/
+  Storage (no duplicate RDS); Ollama is external and not provisioned.
+- Terraform variables without secret defaults, `terraform.tfvars.example` placeholders,
+  `backend.tf.example` remote encrypted state guidance, `.terraform.lock.hcl` pinned,
+  cost notes and teardown/guardrails in module README.
+- `docs/runbooks/cloud-deploy.md` with guarded steps for Supabase Cloud, AWS plan/apply
+  approval, ML image build (`INSTALL_ML=true` build arg), and Vercel preview guardrails
+  (public env only, exact CORS origin, separate staging data, deployment protection).
+- ADR 0005 cloud architecture; CI job added for Terraform fmt/init -backend=false/
+  validate without AWS credentials.
+- Dockerfile supports optional ML extras via `INSTALL_ML=true` for cloud real
+  embeddings; default CI image remains lean.
+
+Verification:
+- Terraform 1.17.3: `terraform fmt -check -recursive`, `terraform init -backend=false`,
+  `terraform validate` — success (no apply/plan against any cloud account).
+- Docker API image rebuilt with build-arg support — success; web image build verified.
+- Backend Ruff/mypy/unit tests — pass after adding `dev`/`staging` env values.
+
+Notes / blockers:
+- Nothing was provisioned; no AWS/Vercel/Supabase Cloud account was touched and no
+  cloud credentials were used. Applying requires explicit approval, accounts and cost
+  awareness (baseline non-zero due NAT/ALB/Fargate/Redis).
+- ALB TLS/ACM, private ingress, shared Redis auth token, dedicated DB login roles and
+  remote state hardening remain pre-production items documented in the runbook.

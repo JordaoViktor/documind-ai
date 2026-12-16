@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (ignored by git) and fill with real values.
+# Never commit real secrets; prefer TF_VAR_* or a secrets manager/CI integration.
+project_name  = "documind"
+environment   = "staging"
+aws_region    = "us-east-1"
+allowed_ingress_cidrs = ["203.0.113.0/24"] # restrict before production
+
+api_image = "123456789012.dkr.ecr.us-east-1.amazonaws.com/documind-staging-api@sha256:REPLACE_WITH_DIGEST"
+
+supabase_url             = "https://YOUR_PROJECT.supabase.co"
+supabase_publishable_key = "REPLACE_WITH_PUBLISHABLE_KEY"
+supabase_jwt_issuer      = "https://YOUR_PROJECT.supabase.co/auth/v1"
+supabase_jwks_url        = "https://YOUR_PROJECT.supabase.co/auth/v1/.well-known/jwks.json"
+supabase_service_role_key   = "REPLACE_ME"
+worker_database_url         = "postgresql://documind_worker:REPLACE@db.YOUR_PROJECT.supabase.co:5432/postgres?sslmode=require"
+dispatcher_database_url     = "postgresql://documind_dispatcher:REPLACE@db.YOUR_PROJECT.supabase.co:5432/postgres?sslmode=require"
+cors_web_origin             = "https://documind-preview.vercel.app"
+ollama_base_url             = "https://ollama.internal.example.com"
+ollama_model                = "qwen3:4b"

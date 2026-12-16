@@ -237,3 +237,11 @@ apps/web/test-results/
 apps/web/playwright-report/
 test-results/
 playwright-report/
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

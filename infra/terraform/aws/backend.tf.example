@@ -1,0 +1,11 @@
+# Recommended for any shared environment: remote encrypted state with locking.
+# Rename to backend.tf and create the bucket/table out-of-band with least privilege.
+terraform {
+  backend "s3" {
+    bucket         = "REPLACE_TF_STATE_BUCKET"
+    key            = "documind/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "REPLACE_TF_LOCK_TABLE"
+  }
+}
