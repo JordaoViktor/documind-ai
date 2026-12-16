@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: "12.29.0"
       - uses: actions/setup-node@v4
@@ -141,7 +141,7 @@ jobs:
         with:
           version: "0.13.16"
           enable-cache: true
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: "12.29.0"
       - uses: actions/setup-node@v4
