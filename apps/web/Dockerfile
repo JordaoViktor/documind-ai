@@ -1,4 +1,4 @@
-FROM node:24.22.0-alpine AS builder
+FROM node:26.14.0-alpine AS builder
 
 RUN corepack enable && corepack prepare pnpm@12.29.0 --activate
 WORKDIR /repo
@@ -16,7 +16,7 @@ ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm --filter @documind/web build
 
-FROM node:24.22.0-alpine AS runner
+FROM node:26.14.0-alpine AS runner
 WORKDIR /repo
 ENV NODE_ENV=production
 
