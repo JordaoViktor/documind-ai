@@ -22,7 +22,22 @@ if [ "$E2E_PROVIDERS" = "fake" ]; then
   export RETRIEVAL_MIN_SIMILARITY=0.15
 fi
 
-if [ -n "$(lsof -ti tcp:8000 2>/dev/null)" ] || [ -n "$(lsof -ti tcp:3000 2>/dev/null)" ]; then
+if ! python3 - <<'PY'
+import socket, sys
+busy = False
+for port in (8000, 3000):
+    sock = socket.socket()
+    sock.settimeout(0.5)
+    try:
+        sock.connect(("127.0.0.1", port))
+        busy = True
+    except OSError:
+        pass
+    finally:
+        sock.close()
+sys.exit(1 if busy else 0)
+PY
+then
   echo "Ports 8000/3000 are in use. Stop existing dev servers before E2E." >&2
   exit 1
 fi

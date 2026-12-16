@@ -78,49 +78,8 @@ jobs:
         run: |
           supabase start
           docker compose -f infra/compose.yaml up -d
-      - name: Write local test environment
-        run: |
-          python3 - <<'PY'
-          import subprocess
-          from pathlib import Path
-          out = subprocess.check_output(["supabase", "status", "-o", "env"], text=True)
-          vals = {}
-          for line in out.splitlines():
-              if "=" in line:
-                  k, v = line.split("=", 1)
-                  v = v.strip()
-                  if len(v) >= 2 and v[0] == v[-1] and v[0] in {'"', "'"}:
-                      v = v[1:-1]
-                  vals[k.strip()] = v
-          api = vals.get("API_URL", "http://127.0.0.1:54321")
-          db = vals["DB_URL"]
-          local = {
-              "SUPABASE_URL": api,
-              "SUPABASE_PUBLISHABLE_KEY": vals.get("ANON_KEY", ""),
-              "SUPABASE_SERVICE_ROLE_KEY": vals.get("SERVICE_ROLE_KEY", ""),
-              "SUPABASE_JWT_ISSUER": api + "/auth/v1",
-              "SUPABASE_JWKS_URL": api + "/auth/v1/.well-known/jwks.json",
-              "SUPABASE_JWT_SECRET": vals.get("JWT_SECRET", ""),
-              "WORKER_DATABASE_URL": db,
-              "DISPATCHER_DATABASE_URL": db,
-              "REDIS_URL": "redis://127.0.0.1:6379/0",
-              "REDIS_PORT": "6379",
-          }
-          lines = []
-          seen = set()
-          for line in Path(".env.example").read_text().splitlines():
-              if "=" in line and not line.strip().startswith("#"):
-                  k = line.split("=", 1)[0].strip()
-                  if k in local:
-                      lines.append(f"{k}={local[k]}")
-                      seen.add(k)
-                      continue
-              lines.append(line)
-          for k, v in local.items():
-              if k not in seen:
-                  lines.append(f"{k}={v}")
-          Path(".env").write_text("\n".join(lines) + "\n")
-          PY
+      - name: Write local environment
+        run: python3 scripts/ci-env.py
       - name: Install dependencies
         run: uv sync --directory apps/api --frozen
       - name: Integration and security tests
@@ -156,48 +115,7 @@ jobs:
           supabase start
           docker compose -f infra/compose.yaml up -d
       - name: Write local environment
-        run: |
-          python3 - <<'PY'
-          import subprocess
-          from pathlib import Path
-          out = subprocess.check_output(["supabase", "status", "-o", "env"], text=True)
-          vals = {}
-          for line in out.splitlines():
-              if "=" in line:
-                  k, v = line.split("=", 1)
-                  v = v.strip()
-                  if len(v) >= 2 and v[0] == v[-1] and v[0] in {'"', "'"}:
-                      v = v[1:-1]
-                  vals[k.strip()] = v
-          api = vals.get("API_URL", "http://127.0.0.1:54321")
-          db = vals["DB_URL"]
-          local = {
-              "SUPABASE_URL": api,
-              "SUPABASE_PUBLISHABLE_KEY": vals.get("ANON_KEY", ""),
-              "SUPABASE_SERVICE_ROLE_KEY": vals.get("SERVICE_ROLE_KEY", ""),
-              "SUPABASE_JWT_ISSUER": api + "/auth/v1",
-              "SUPABASE_JWKS_URL": api + "/auth/v1/.well-known/jwks.json",
-              "SUPABASE_JWT_SECRET": vals.get("JWT_SECRET", ""),
-              "WORKER_DATABASE_URL": db,
-              "DISPATCHER_DATABASE_URL": db,
-              "REDIS_URL": "redis://127.0.0.1:6379/0",
-              "REDIS_PORT": "6379",
-          }
-          lines = []
-          seen = set()
-          for line in Path(".env.example").read_text().splitlines():
-              if "=" in line and not line.strip().startswith("#"):
-                  k = line.split("=", 1)[0].strip()
-                  if k in local:
-                      lines.append(f"{k}={local[k]}")
-                      seen.add(k)
-                      continue
-              lines.append(line)
-          for k, v in local.items():
-              if k not in seen:
-                  lines.append(f"{k}={v}")
-          Path(".env").write_text("\n".join(lines) + "\n")
-          PY
+        run: python3 scripts/ci-env.py
       - name: Install backend and frontend dependencies
         run: |
           uv sync --directory apps/api --frozen
