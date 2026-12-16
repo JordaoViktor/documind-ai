@@ -117,3 +117,42 @@ Notes / trade-offs:
 - Document list polls list/detail/job endpoints with bounded backoff; no global
   state library beyond TanStack Query.
 - Settings shows readiness/model metadata only; no privileged keys exposed.
+
+## Phase 5 — Hardening
+
+Status: COMPLETE (verified 2026-12-16)
+
+Deliverables:
+- Rate limiting: per-user sliding-window limiter on mutating endpoints (HTTP 429
+  `rate_limited`), configurable via `RATE_LIMIT_*`; unit + integration tests.
+- Stale lease reconciliation: `private.reconcile_stale_leases` + `workers/reconciler.py`
+  (`make reconcile`) requeues/fails expired job leases and releases expired outbox
+  publish leases; integration test covers requeue and reclaim.
+- Structured JSON logging with request/job IDs (exception type only) and low-cardinality
+  Prometheus text metrics at `/metrics` (HTTP/job/event counters).
+- RAG evaluation harness `scripts/evaluate.py` (`make eval`, `make eval-fake`) with
+  synthetic EN/PT dataset, Recall@k/MRR, citation validity, keyword match, abstention,
+  latency p50/p95 and cross-tenant result count; calibrated threshold to 0.79 and
+  rejected placeholder answers (`...`).
+- Security/quality tests extended (rate limit, observability, reconciler, placeholder
+  citations); full-suite coverage measured at 82% with 64 tests.
+- Dockerfiles (API/web), `.dockerignore`, pre-commit, Dependabot, CI workflow
+  (backend/frontend/integration+E2E/docker jobs), architecture, runbook, evaluation
+  and interview-guide docs; README roadmap updated.
+
+Verification:
+- `make lint` / `make typecheck` — pass.
+- Backend: 51 unit + 10 integration + 3 security = 64 passed; coverage 82%.
+- Frontend: 5 Vitest passed; build passed; Playwright E2E passed.
+- `make eval-fake` — all metrics 1.0, cross-tenant 0, p50 ~46 ms.
+- `make eval` real (e5-small + Ollama qwen3:4b, 5-case synthetic dataset): recall@k
+  1.0, MRR 1.0, citation validity 1.0, keyword match 1.0, abstention accuracy 1.0,
+  cross-tenant 0, p50 474 ms / p95 4059 ms (see docs/evaluation.md).
+
+Notes / blockers:
+- CI workflow and Docker image builds were added but not executed on GitHub from this
+  local session; Dockerfiles not built locally due disk headroom.
+- In-process rate limiter/metrics are single-instance; shared store is future work.
+- Real qwen3:8b could not be pulled due disk space; qwen3:4b used locally.
+- Phase 6 (AWS Terraform/Vercel) is optional, requires explicit approval and was not
+  provisioned.

@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 
-from documind.api.deps import CurrentUser, get_document_service
+from documind.api.deps import CurrentUser, RateLimited, get_document_service
 from documind.application.documents import DocumentService
 from documind.domain.document import (
     Document,
@@ -43,6 +43,7 @@ async def list_documents(
 async def upload_document(
     workspace_id: UUID,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[DocumentService, Depends(get_document_service)],
     file: Annotated[UploadFile, File(...)],
 ) -> DocumentUploadResponse:
@@ -74,6 +75,7 @@ async def delete_document(
     workspace_id: UUID,
     document_id: UUID,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[DocumentService, Depends(get_document_service)],
 ) -> Response:
     await service.delete_document(workspace_id, user.id, document_id)
@@ -89,6 +91,7 @@ async def retry_document(
     workspace_id: UUID,
     document_id: UUID,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[DocumentService, Depends(get_document_service)],
 ) -> DocumentUploadResponse:
     document, job_id = await service.retry_document(workspace_id, user.id, document_id)

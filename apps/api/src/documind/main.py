@@ -16,6 +16,8 @@ from documind.api.documents import router as documents_router
 from documind.api.errors import AppError
 from documind.api.health import router as health_router
 from documind.api.workspaces import router as workspaces_router
+from documind.infrastructure.logging import configure_logging, request_id_var
+from documind.infrastructure.metrics import metrics
 from documind.settings import get_settings
 
 logger = logging.getLogger("documind.api")
@@ -46,6 +48,7 @@ def _error_body(
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_level)
     app = FastAPI(
         title="DocuMind AI API",
         version=__version__,
@@ -66,8 +69,21 @@ def create_app() -> FastAPI:
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         request.state.request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
-        response = await call_next(request)
+        token = request_id_var.set(request.state.request_id)
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
         response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    @app.middleware("http")
+    async def record_metrics(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        metrics.record_http(request.method, request.url.path, response.status_code)
         return response
 
     @app.exception_handler(AppError)

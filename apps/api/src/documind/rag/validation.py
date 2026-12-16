@@ -54,6 +54,8 @@ def validate_answer(
 
     if not payload.answer.strip():
         return ValidationOutcome(valid=False, reason="answer is empty")
+    if re.search(r"\w", payload.answer) is None:
+        return ValidationOutcome(valid=False, reason="answer is not substantive")
     if not payload.sufficient_evidence:
         return ValidationOutcome(
             valid=True,

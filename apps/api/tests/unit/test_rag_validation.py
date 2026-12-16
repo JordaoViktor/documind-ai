@@ -55,6 +55,15 @@ def test_valid_structured_answer_passes() -> None:
     assert outcome.citation_labels == ("S1",)
 
 
+def test_placeholder_answer_is_rejected() -> None:
+    outcome = validate_answer(
+        '{"answer": "...", "citations": ["S1"], "sufficient_evidence": true}',
+        {"S1"},
+        "How many leave days?",
+    )
+    assert outcome.valid is False
+
+
 def test_unknown_citation_is_rejected() -> None:
     outcome = validate_answer(
         '{"answer": "25 days [S9]", "citations": ["S9"], "sufficient_evidence": true}',

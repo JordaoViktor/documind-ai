@@ -27,8 +27,8 @@ This document tracks the threat model and controls; phases are noted.
 | Malicious upload / path traversal | Extension + magic-byte validation, 20 MiB cap, 200-page cap, UTF-8 check, encrypted/scan-only/invalid rejection, server-generated IDs, sanitized titles, bounded temp files, private caller-scoped Storage upload | Phase 2 implemented/tested |
 | Prompt injection in documents | Read-only RAG graph, delimited/escaped untrusted evidence, no tools/network actions, structured answer validation, server-assembled citations, bounded context/retries | Phase 3 implemented/tested |
 | SSRF | Ollama base URL, model name and worker/dispatcher URLs are server configuration only; retrieval is workspace-scoped RPC | Phase 3 implemented |
-| Denial of service | Upload size/page/extraction bounds, worker leases/time limits, bounded batch embeddings, bounded retrieval top_k/context/output, single in-process inference semaphore; per-user rate limits pending Phase 5 | Phase 2/3 partial |
-| Secret leakage | SecretStr settings, `.env` ignored, no token logging, security tests for error shape | Phase 0/1 baseline; expand Phase 5 |
+| Denial of service | Upload bounds, worker leases/time limits, bounded retrieval/context/output, single inference semaphore, per-user sliding-window rate limit (HTTP 429), job/outbox lease reconciliation | Phase 5 implemented/tested |
+| Secret leakage | SecretStr settings, `.env` ignored, JSON logs with request/job IDs only (no text/prompts/tokens/URLs), safe error envelope, detect-private-key pre-commit hook, secret scan before commits | Implemented; CI secret scanning not configured |
 | Deletion races | `deleting` state first, jobs/outbox cancelled, Storage removed, doc row cascade, worker completion checks lease/state and never reactivates deleted docs | Phase 2 implemented/tested |
 
 ## Known limitations (Phase 1)
@@ -41,6 +41,14 @@ This document tracks the threat model and controls; phases are noted.
 - Prompt injection is mitigated by treating retrieved text as escaped untrusted data
   and constraining the LLM to structured JSON with citation validation; it is not
   claimed to be completely unsolvable. Grounding quality is evaluated separately.
+- Phase 5 adds structured JSON logs (no payloads), low-cardinality Prometheus metrics,
+  per-user sliding-window rate limiting, stale lease/job reconciliation, coverage gate
+  (82% full-suite measured), and CI jobs for unit, integration/security, E2E and Docker
+  builds. In-process limiter/metrics are single-instance only.
+- Threat model tests cover cross-tenant IDOR, RLS bypass attempts, storage isolation,
+  forged/expired/mis-audienced tokens, role escalation, conversation ownership,
+  malformed/oversized/encrypted/scan-only uploads, deletion race, rate limit 429,
+  citation validation and prompt-injection escaping.
 - Worker/dispatcher connect with the local Postgres URL and call only narrow
   `private.*` security-definer RPCs (leases, retries, atomic completion). Separate
   least-privilege login roles are a Phase 5 hardening item; Storage service-role key

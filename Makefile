@@ -3,7 +3,7 @@ API_DIR := apps/api
 WEB_FILTER := --filter @documind/web
 COMPOSE := docker compose -f infra/compose.yaml --env-file .env
 
-.PHONY: bootstrap up down dev migrate seed lint typecheck test test-integration test-security test-e2e eval smoke smoke-rag reset-local api worker dispatcher
+.PHONY: bootstrap up down dev migrate seed lint typecheck test test-integration test-security test-e2e eval eval-fake smoke smoke-rag reconcile coverage reset-local api worker dispatcher
 
 bootstrap:
 	@bash scripts/bootstrap
@@ -60,13 +60,22 @@ test-e2e:
 	bash scripts/e2e-run.sh
 
 eval:
-	@echo "Evaluation harness is implemented in Phase 5."
+	uv run --directory $(API_DIR) python ../../scripts/evaluate.py
+
+eval-fake:
+	EMBEDDING_PROVIDER=fake LLM_PROVIDER=fake RETRIEVAL_MIN_SIMILARITY=0.15 uv run --directory $(API_DIR) python ../../scripts/evaluate.py
 
 smoke:
 	uv run --directory $(API_DIR) python ../../scripts/smoke_ingestion.py
 
 smoke-rag:
 	uv run --directory $(API_DIR) python ../../scripts/smoke_rag.py
+
+reconcile:
+	uv run --directory $(API_DIR) python -m documind.workers.reconciler --once
+
+coverage:
+	uv run --directory $(API_DIR) pytest tests/unit tests/integration tests/security --cov=documind --cov-report=term-missing
 
 reset-local:
 	@read -r -p "This deletes local Redis volume and resets local Supabase. Type 'reset-local' to continue: " ans; \

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from documind.api.deps import CurrentUser, get_chat_service
+from documind.api.deps import CurrentUser, RateLimited, get_chat_service
 from documind.application.chat import ChatService
 from documind.domain.chat import (
     Conversation,
@@ -53,6 +53,7 @@ async def list_conversations(
 async def create_conversation(
     workspace_id: UUID,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[ChatService, Depends(get_chat_service)],
     payload: ConversationCreate | None = None,
 ) -> Conversation:
@@ -76,6 +77,7 @@ async def ask_question(
     conversation_id: UUID,
     payload: QuestionRequest,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> StreamingResponse:
     prepared = await service.prepare_question(
@@ -103,6 +105,7 @@ async def upsert_feedback(
     message_id: UUID,
     payload: FeedbackRequest,
     user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[ChatService, Depends(get_chat_service)],
 ) -> FeedbackResult:
     return await service.upsert_feedback(

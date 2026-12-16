@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
-from documind.api.deps import CurrentUser, get_workspace_service
+from documind.api.deps import CurrentUser, RateLimited, get_workspace_service
 from documind.application.workspaces import WorkspaceService
 from documind.domain.workspace import Workspace, WorkspaceCreate
 
@@ -23,6 +23,7 @@ async def list_workspaces(
 async def create_workspace(
     payload: WorkspaceCreate,
     _user: CurrentUser,
+    _rate: RateLimited,
     service: Annotated[WorkspaceService, Depends(get_workspace_service)],
 ) -> Workspace:
     return await service.create_workspace(payload.name)

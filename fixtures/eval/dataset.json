@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "documents": [
+    {"filename": "leave_policy_en.pdf", "mime": "application/pdf", "title": "leave_policy_en"},
+    {"filename": "politica_ferias_pt.md", "mime": "text/markdown", "title": "politica_ferias_pt"}
+  ],
+  "cases": [
+    {
+      "id": "en_leave_days",
+      "question": "How many annual leave days do employees receive?",
+      "answerable": true,
+      "expected_document": "leave_policy_en",
+      "expected_page": 1,
+      "expected_keywords": ["25"]
+    },
+    {
+      "id": "en_parental_leave",
+      "question": "How many weeks of paid parental leave are provided?",
+      "answerable": true,
+      "expected_document": "leave_policy_en",
+      "expected_page": 2,
+      "expected_keywords": ["16"]
+    },
+    {
+      "id": "pt_ferias",
+      "question": "Quantos dias de férias anuais os funcionários têm?",
+      "answerable": true,
+      "expected_document": "politica_ferias_pt",
+      "expected_page": null,
+      "expected_keywords": ["25"]
+    },
+    {
+      "id": "unanswerable_en",
+      "question": "What is the capital of France?",
+      "answerable": false
+    },
+    {
+      "id": "unanswerable_pt",
+      "question": "Qual é a capital da França?",
+      "answerable": false
+    }
+  ]
+}

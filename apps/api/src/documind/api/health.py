@@ -1,11 +1,13 @@
 """Health endpoints. Liveness must not depend on LLM or external services."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Response
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-from documind.settings import get_settings
+from documind.infrastructure.metrics import metrics
+from documind.settings import Settings, get_settings
 
 router = APIRouter(tags=["health"])
 
@@ -22,6 +24,15 @@ class ReadyResponse(BaseModel):
 @router.get("/health/live", response_model=LiveResponse)
 async def live() -> LiveResponse:
     return LiveResponse()
+
+
+@router.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Response:
+    if not settings.metrics_enabled:
+        return PlainTextResponse("metrics disabled", status_code=404)
+    return PlainTextResponse(metrics.render(), media_type="text/plain; version=0.0.4")
 
 
 @router.get("/health/ready", response_model=ReadyResponse)

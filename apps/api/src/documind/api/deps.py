@@ -7,6 +7,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from documind.api.errors import UnauthorizedError
+from documind.api.rate_limit import enforce_rate_limit
 from documind.application.chat import ChatService
 from documind.application.documents import DocumentService
 from documind.application.workspaces import WorkspaceService
@@ -49,6 +50,16 @@ def get_access_token(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise UnauthorizedError()
     return credentials.credentials
+
+
+def rate_limit_dependency(
+    user: CurrentUser,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    enforce_rate_limit(str(user.id), settings)
+
+
+RateLimited = Annotated[None, Depends(rate_limit_dependency)]
 
 
 def get_workspace_service(
