@@ -57,7 +57,7 @@ test-security:
 	uv run --directory $(API_DIR) pytest tests/security
 
 test-e2e:
-	pnpm $(WEB_FILTER) exec playwright test
+	bash scripts/e2e-run.sh
 
 eval:
 	@echo "Evaluation harness is implemented in Phase 5."

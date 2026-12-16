@@ -8,3 +8,12 @@ export function getSupabaseBrowserClient() {
   }
   return createBrowserClient(url, key);
 }
+
+export async function getAccessToken(): Promise<string> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) {
+    throw new Error("Session expired. Sign in again.");
+  }
+  return data.session.access_token;
+}

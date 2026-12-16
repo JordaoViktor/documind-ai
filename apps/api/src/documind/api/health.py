@@ -31,5 +31,13 @@ async def ready() -> ReadyResponse:
         "config": "ok",
         "llm": f"configured:{settings.llm_provider}",
         "embeddings": f"configured:{settings.embedding_provider}",
+        "llm_model": settings.ollama_model
+        if settings.llm_provider == "ollama"
+        else settings.llm_provider,
+        "embedding_model": (
+            settings.embedding_model
+            if settings.embedding_provider == "sentence_transformers"
+            else settings.embedding_provider
+        ),
     }
     return ReadyResponse(status="ok", checks=checks)

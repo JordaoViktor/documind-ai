@@ -113,7 +113,7 @@ documind-ai/
 - [x] Phase 1 — Authentication, workspace authorization and persistence
 - [x] Phase 2 — Document upload, storage and asynchronous ingestion
 - [x] Phase 3 — Embeddings, semantic retrieval and LangGraph RAG
-- [ ] Phase 4 — Web dashboard, streaming chat and source references
+- [x] Phase 4 — Web dashboard, streaming chat and source references
 - [ ] Phase 5 — Security, automated evaluations, observability and CI
 - [ ] Phase 6 — Optional AWS infrastructure and deployment documentation
 

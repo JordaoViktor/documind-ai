@@ -20,7 +20,6 @@ export function WorkspacePicker() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ["workspaces"],
@@ -32,8 +31,8 @@ export function WorkspacePicker() {
       createWorkspace(workspaceName, await accessToken()),
     onSuccess: async (workspace) => {
       setName("");
-      setSelected(workspace.id);
       await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      router.push(`/workspaces/${workspace.id}`);
     },
   });
 
@@ -125,13 +124,8 @@ export function WorkspacePicker() {
             <li key={workspace.id}>
               <button
                 type="button"
-                onClick={() => setSelected(workspace.id)}
-                aria-pressed={selected === workspace.id}
-                className={`w-full rounded-lg border p-4 text-left ${
-                  selected === workspace.id
-                    ? "border-slate-900 bg-slate-50"
-                    : "border-slate-200"
-                }`}
+                onClick={() => router.push(`/workspaces/${workspace.id}`)}
+                className="w-full rounded-lg border border-slate-200 p-4 text-left hover:border-slate-900"
               >
                 <span className="block font-medium">{workspace.name}</span>
                 <span className="mt-1 block text-xs text-slate-500">
@@ -141,12 +135,6 @@ export function WorkspacePicker() {
             </li>
           ))}
         </ul>
-      ) : null}
-
-      {selected ? (
-        <p role="status" className="text-sm text-slate-600">
-          Selected workspace ready. Document upload arrives in the next phase.
-        </p>
       ) : null}
     </main>
   );

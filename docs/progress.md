@@ -79,8 +79,41 @@ Notes / trade-offs:
 
 ## Phase 4 — Product UI
 
-Status: PENDING (awaiting go-ahead)
+Status: COMPLETE (verified 2026-12-16)
 
-Next: document library with upload/drag-drop and queue states, chat UI with scope
-selector, SSE consumption, clickable citations/source panel, history, feedback,
-settings model status, Playwright end-to-end demo.
+Deliverables:
+- Workspace route `/workspaces/[workspaceId]` with responsive two-column layout
+  (desktop) and stacked mobile layout.
+- Document library: drag/drop and file input upload, unsupported-file error state,
+  document list with status badges, automatic refetch backoff while active, selected
+  document detail with job state/stage/attempts, retry, delete confirmation, and
+  short-lived original-file link.
+- Chat: private conversation history/list/create, document scope selector, question
+  form with max length, authenticated SSE fetch streaming (status stages, heartbeat
+  comments, final-only validated answer, stop/abort), error/loading/empty states,
+  answer rendering with clickable inline citations and source chips, source drawer
+  with excerpt/page/original-file link, feedback buttons, settings panel showing API
+  readiness and local model metadata.
+- Typed frontend API client, SSE buffer parser, accessible labels/aria-live/alert
+  regions, keyboard focusable controls, confirmation for destructive actions.
+- Vitest tests for SSE parsing and citation rendering; Playwright E2E covering
+  signup, workspace creation, invalid-upload error, synthetic PDF upload→ready,
+  question→answer, citation/source panel, feedback, settings, abstention, and mobile
+  no-overflow layout. `make test-e2e` runs the full stack via `scripts/e2e-run.sh`
+  (deterministic fake providers by default; `E2E_PROVIDERS=real` uses local models).
+
+Verification:
+- `make lint` / `make typecheck` — pass (Ruff, ESLint, mypy strict, tsc).
+- Backend: 44 unit + 8 integration + 3 security = 55 passed.
+- Frontend Vitest: 5 passed (home, SSE parser, citation rendering).
+- `pnpm --filter @documind/web build` — success (routes include workspace page).
+- `make test-e2e` — 1 Playwright test passed in ~5s with fake providers; an earlier
+  run against real local embeddings + Ollama also completed the answer/citation/
+  feedback flow before the final settings assertion was generalized.
+- `scripts/smoke_rag.py` real local run remains passing (Phase 3 evidence).
+
+Notes / trade-offs:
+- No provisional token streaming in UI (final-only verified answer, status stages).
+- Document list polls list/detail/job endpoints with bounded backoff; no global
+  state library beyond TanStack Query.
+- Settings shows readiness/model metadata only; no privileged keys exposed.

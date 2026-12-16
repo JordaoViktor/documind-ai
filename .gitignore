@@ -231,3 +231,9 @@ coverage/
 
 # Local web env
 apps/web/.env.local
+
+# Playwright artifacts
+apps/web/test-results/
+apps/web/playwright-report/
+test-results/
+playwright-report/
