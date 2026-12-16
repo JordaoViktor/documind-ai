@@ -109,9 +109,9 @@ documind-ai/
 
 ## Development roadmap
 
-- [ ] Phase 0 — Repository foundation, architecture decisions and local tooling
-- [ ] Phase 1 — Authentication, workspace authorization and persistence
-- [ ] Phase 2 — Document upload, storage and asynchronous ingestion
+- [x] Phase 0 — Repository foundation, architecture decisions and local tooling
+- [x] Phase 1 — Authentication, workspace authorization and persistence
+- [x] Phase 2 — Document upload, storage and asynchronous ingestion
 - [ ] Phase 3 — Embeddings, semantic retrieval and LangGraph RAG
 - [ ] Phase 4 — Web dashboard, streaming chat and source references
 - [ ] Phase 5 — Security, automated evaluations, observability and CI
