@@ -230,3 +230,34 @@ Notes:
 - OCR language defaults to `eng`; install `tesseract-lang` for other languages.
 - Cloud ECS roles use Supabase Cloud login roles; ensure they are members of the
   NOLOGIN least-privilege roles or connect directly as those roles.
+
+## Phase 8 — UI feedback polish
+
+Status: COMPLETE (verified 2026-12-17)
+
+- Added Lucide icons, Spinner/Skeleton primitives, drag/drop upload feedback,
+  status badges with active spinners, job progress bar + 4-stage stepper, inline
+  delete confirmation, retry/open-source button states, conversation skeletons,
+  streaming pipeline stepper, provisional answer with cursor, source panel backdrop,
+  empty states, settings readiness cards and auth/workspace loading states.
+- Preserved accessible labels/roles and existing E2E selectors.
+- Verified: frontend lint/typecheck/5 Vitest/build; Playwright E2E fake (~5s) and real
+  providers e5-small + qwen3:4b (~17.6s) passed.
+
+## Phase 9 — Workspace deletion
+
+Status: COMPLETE (verified 2026-12-17)
+
+- Backend: owner-only `DELETE /api/v1/workspaces/{workspace_id}` (204). Migration
+  `begin_workspace_deletion` verifies ownership, marks documents deleting, cancels
+  pending/running jobs and outbox events, returns storage keys; API deletes stored
+  objects via caller-scoped Storage before deleting the workspace row (RLS owner),
+  cascading members/documents/versions/chunks/conversations/messages/sources/
+  feedback/jobs/outbox. Storage failure returns 502 and leaves deletion retryable.
+- UI: delete action in workspace page (confirmation modal) and workspace picker
+  cards (inline confirmation), with spinners, errors (403 for non-owners) and
+  redirect/refresh of workspace list.
+- Tests: owner deletion cleans all tables + storage + blocks worker processing;
+  non-member gets 404, member gets 403 and workspace remains; Playwright E2E adds
+  owner delete flow (2 E2E tests passing).
+- Backend: 75 tests passing; frontend 5 Vitest; lint/typecheck/build pass.

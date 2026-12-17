@@ -86,6 +86,15 @@ export async function createWorkspace(
   });
 }
 
+export async function deleteWorkspace(
+  workspaceId: string,
+  token: string,
+): Promise<void> {
+  await request<void>(`/api/v1/workspaces/${workspaceId}`, token, {
+    method: "DELETE",
+  });
+}
+
 export async function listDocuments(
   workspaceId: string,
   token: string,

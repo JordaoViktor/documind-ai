@@ -67,7 +67,8 @@ def get_workspace_service(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> WorkspaceService:
     client = SupabaseRestClient(settings, token)
-    return WorkspaceService(SupabaseWorkspaceRepository(client))
+    storage = user_storage_client(settings, token)
+    return WorkspaceService(SupabaseWorkspaceRepository(client), storage, settings)
 
 
 @lru_cache(maxsize=1)

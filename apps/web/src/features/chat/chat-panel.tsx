@@ -1,7 +1,20 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  BookOpen,
+  Check,
+  FileText,
+  MessageSquare,
+  Plus,
+  Send,
+  Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import { useRef, useState } from "react";
 
 import {
   ApiError,
@@ -16,6 +29,7 @@ import type { Document, Message, MessageSource } from "@/types/api";
 import { AnswerText } from "@/features/chat/answer-text";
 import { SourcePanel, citationFromSource } from "@/features/chat/source-panel";
 import type { SourceSelection } from "@/features/chat/source-panel";
+import { Skeleton, Spinner } from "@/components/ui/spinner";
 
 const STAGE_LABELS: Record<string, string> = {
   validating: "Validating request",
@@ -26,8 +40,21 @@ const STAGE_LABELS: Record<string, string> = {
   abstained: "Checking evidence",
 };
 
+const PIPELINE_STEPS = [
+  { key: "retrieve", label: "Retrieve" },
+  { key: "generate", label: "Generate" },
+  { key: "validate", label: "Validate" },
+];
+
 function stageLabel(stage: string): string {
   return STAGE_LABELS[stage] ?? "Processing";
+}
+
+function activeStep(stage: string | null): number {
+  if (!stage) return 0;
+  if (stage === "generating" || stage === "retrieved") return 1;
+  if (stage === "validating_answer" || stage === "abstained") return 2;
+  return 0;
 }
 
 interface ChatPanelProps {
@@ -101,10 +128,6 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
     },
     onError: () => setFeedbackError("Could not save feedback. Try again."),
   });
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messagesQuery.data, streaming]);
 
   async function submitQuestion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -204,45 +227,64 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
 
   const conversations = conversationsQuery.data ?? [];
   const messages = messagesQuery.data ?? [];
+  const currentStep = activeStep(stage);
 
   return (
     <section
       aria-labelledby="chat-heading"
-      className="flex min-w-0 flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      className="flex min-w-0 flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="chat-heading" className="text-lg font-semibold">
-          Chat
-        </h2>
+        <div className="flex items-center gap-2">
+          <span className="rounded-lg bg-slate-100 p-2 text-slate-700">
+            <MessageSquare className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="chat-heading" className="text-lg font-semibold">
+              Chat
+            </h2>
+            <p className="text-xs text-slate-500">
+              Grounded answers with document citations
+            </p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => createConversationMutation.mutate()}
           disabled={createConversationMutation.isPending}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
         >
-          {createConversationMutation.isPending
-            ? "Creating..."
-            : "New conversation"}
+          {createConversationMutation.isPending ? (
+            <Spinner className="h-4 w-4" />
+          ) : (
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          )}
+          New conversation
         </button>
       </div>
       {createConversationMutation.isError ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="flex items-center gap-1.5 text-sm text-red-700">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
           Could not create a conversation.
         </p>
       ) : null}
 
       {conversationsQuery.isPending ? (
-        <p role="status" className="text-xs text-slate-600">
-          Loading conversations...
-        </p>
+        <div className="flex gap-2" role="status" aria-label="Loading conversations">
+          <Skeleton className="h-8 w-36 rounded-full" />
+          <Skeleton className="h-8 w-32 rounded-full" />
+        </div>
       ) : null}
       {conversationsQuery.isError ? (
-        <div role="alert" className="text-sm text-red-700">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200"
+        >
           Could not load conversations.
           <button
             type="button"
             onClick={() => void conversationsQuery.refetch()}
-            className="ml-2 rounded-md border border-red-300 px-2 py-0.5 text-xs"
+            className="rounded-md border border-red-300 px-2 py-0.5 text-xs font-medium"
           >
             Retry
           </button>
@@ -254,58 +296,75 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
           aria-label="Conversation history"
           className="flex gap-2 overflow-x-auto pb-1"
         >
-          {conversations.map((conversation) => (
-            <button
-              key={conversation.id}
-              type="button"
-              aria-pressed={activeConversationId === conversation.id}
-              onClick={() => setSelectedConversationId(conversation.id)}
-              className={`shrink-0 rounded-md border px-3 py-1.5 text-xs font-medium ${
-                activeConversationId === conversation.id
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-300 bg-white text-slate-700"
-              }`}
-            >
-              {conversation.title}
-            </button>
-          ))}
+          {conversations.map((conversation) => {
+            const isActive = activeConversationId === conversation.id;
+            return (
+              <button
+                key={conversation.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setSelectedConversationId(conversation.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                  isActive
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                {conversation.title}
+              </button>
+            );
+          })}
         </div>
       ) : null}
 
       {!activeConversationId && !conversationsQuery.isPending ? (
-        <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">
-          No conversation selected. Create a new conversation to ask questions
-          about your documents.
-        </p>
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 p-6 text-center">
+          <MessageSquare className="h-8 w-8 text-slate-400" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-700">No conversation yet</p>
+          <p className="text-xs text-slate-500">
+            Create a new conversation to ask questions about your documents.
+          </p>
+        </div>
       ) : null}
 
       {activeConversationId ? (
         <div
-          className="flex max-h-[420px] min-h-[180px] flex-col gap-3 overflow-y-auto rounded-lg border border-slate-100 bg-slate-50 p-3"
+          className="flex max-h-[440px] min-h-[220px] flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3"
           aria-live="polite"
           aria-label="Messages"
         >
           {messagesQuery.isPending ? (
-            <p role="status" className="text-xs text-slate-600">
-              Loading messages...
-            </p>
+            <div role="status" aria-label="Loading messages" className="space-y-3">
+              <Skeleton className="ml-auto h-10 w-2/3" />
+              <Skeleton className="h-24 w-5/6" />
+            </div>
           ) : null}
           {messagesQuery.isError ? (
-            <div role="alert" className="text-sm text-red-700">
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800"
+            >
               Could not load messages.
               <button
                 type="button"
                 onClick={() => void messagesQuery.refetch()}
-                className="ml-2 rounded-md border border-red-300 px-2 py-0.5 text-xs"
+                className="rounded-md border border-red-300 px-2 py-0.5 text-xs font-medium"
               >
                 Retry
               </button>
             </div>
           ) : null}
           {!messagesQuery.isPending && messages.length === 0 && !streaming ? (
-            <p className="text-sm text-slate-600">
-              Ask a question about the selected documents.
-            </p>
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+              <Sparkles className="h-7 w-7 text-slate-400" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-700">
+                Ask your first question
+              </p>
+              <p className="max-w-sm text-xs text-slate-500">
+                Answers are grounded in your ready documents and cite the exact page.
+              </p>
+            </div>
           ) : null}
 
           {messages.map((message) => (
@@ -323,25 +382,61 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
 
           {streaming && pendingQuestion ? (
             <>
-              <div className="ml-auto max-w-[85%] rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">
+              <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-slate-900 px-3.5 py-2 text-sm text-white shadow-sm">
                 {pendingQuestion}
               </div>
-              <p role="status" className="text-xs text-slate-600">
-                {stage ? stageLabel(stage) : "Working..."}
-              </p>
-              {provisionalText ? (
-                <div
-                  className="max-w-[95%] rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 shadow-sm"
-                  aria-label="Provisional answer"
-                >
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                    Provisional answer (not yet validated)
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                    {provisionalText}
-                  </p>
+              <div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
+                  <Spinner className="h-4 w-4" />
+                  <span role="status">{stage ? stageLabel(stage) : "Working..."}</span>
                 </div>
-              ) : null}
+                <ol className="mt-3 flex items-center gap-2 text-[11px]">
+                  {PIPELINE_STEPS.map((step, index) => {
+                    const done = index < currentStep;
+                    const active = index === currentStep;
+                    return (
+                      <li key={step.key} className="flex items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
+                            done
+                              ? "bg-emerald-50 text-emerald-800"
+                              : active
+                                ? "bg-slate-900 text-white"
+                                : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {done ? (
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                          ) : active ? (
+                            <Spinner className="h-3 w-3" />
+                          ) : null}
+                          {step.label}
+                        </span>
+                        {index < PIPELINE_STEPS.length - 1 ? (
+                          <span className="h-px w-4 bg-slate-200" aria-hidden="true" />
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+                {provisionalText ? (
+                  <div
+                    className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2"
+                    aria-label="Provisional answer"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      Provisional answer · not yet validated
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                      {provisionalText}
+                      <span
+                        className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-slate-500 align-middle"
+                        aria-hidden="true"
+                      />
+                    </p>
+                  </div>
+                ) : null}
+              </div>
             </>
           ) : null}
           {feedbackError ? (
@@ -354,37 +449,50 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
       ) : null}
 
       {streamError ? (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {streamError}
         </p>
       ) : null}
 
       {readyDocuments.length > 0 ? (
-        <fieldset className="rounded-lg border border-slate-200 p-3">
+        <fieldset className="rounded-xl border border-slate-200 p-3">
           <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
             Document scope
           </legend>
-          <p className="mb-2 text-xs text-slate-600">
+          <p className="mb-2 text-xs text-slate-500">
             Leave all unchecked to search every ready document.
           </p>
-          <div className="flex flex-wrap gap-3">
-            {readyDocuments.map((document) => (
-              <label
-                key={document.id}
-                className="flex items-center gap-1.5 text-xs"
-              >
-                <input
-                  type="checkbox"
-                  checked={scopeIds.includes(document.id)}
-                  onChange={() => toggleScope(document.id)}
-                />
-                <span className="max-w-[180px] truncate">{document.title}</span>
-              </label>
-            ))}
+          <div className="flex flex-wrap gap-2">
+            {readyDocuments.map((document) => {
+              const checked = scopeIds.includes(document.id);
+              return (
+                <label
+                  key={document.id}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${
+                    checked
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleScope(document.id)}
+                    className="sr-only"
+                  />
+                  <FileText className="h-3 w-3" aria-hidden="true" />
+                  <span className="max-w-[180px] truncate">{document.title}</span>
+                </label>
+              );
+            })}
           </div>
         </fieldset>
       ) : (
-        <p className="text-xs text-slate-600">
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
           Ready documents appear here as search scope once processing finishes.
         </p>
       )}
@@ -401,32 +509,36 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
           maxLength={2000}
           disabled={!activeConversationId || streaming}
           placeholder="What does the leave policy say?"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:bg-slate-100"
+          className="resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100"
         />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="submit"
             disabled={!activeConversationId || streaming || !question.trim()}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
           >
+            {streaming ? (
+              <Spinner className="h-4 w-4" />
+            ) : (
+              <Send className="h-4 w-4" aria-hidden="true" />
+            )}
             {streaming ? "Generating..." : "Ask"}
           </button>
           {streaming ? (
             <button
               type="button"
               onClick={stopStreaming}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50"
             >
+              <Square className="h-3.5 w-3.5" aria-hidden="true" />
               Stop
             </button>
           ) : null}
-          {effectiveScopeIds.length > 0 ? (
-            <span className="text-xs text-slate-600">
-              Scope: {effectiveScopeIds.length} selected document(s)
-            </span>
-          ) : (
-            <span className="text-xs text-slate-600">Scope: all ready documents</span>
-          )}
+          <span className="ml-auto text-xs text-slate-500">
+            {effectiveScopeIds.length > 0
+              ? `Scope: ${effectiveScopeIds.length} selected document(s)`
+              : "Scope: all ready documents"}
+          </span>
         </div>
       </form>
 
@@ -460,7 +572,7 @@ function MessageBubble({
 }: MessageBubbleProps) {
   if (message.role === "user") {
     return (
-      <div className="ml-auto max-w-[85%] rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">
+      <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-slate-900 px-3.5 py-2 text-sm text-white shadow-sm">
         {message.content}
       </div>
     );
@@ -469,7 +581,19 @@ function MessageBubble({
   const citedLabels = [...new Set(message.sources.map((source) => source.citation_label))];
 
   return (
-    <article className="max-w-[95%] rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
+    <article className="max-w-[95%] rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <span className="rounded-md bg-slate-100 p-1 text-slate-700">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        DocuMind
+        {message.model ? (
+          <span className="font-normal normal-case text-slate-400">
+            · {message.model}
+          </span>
+        ) : null}
+      </div>
+
       {message.state === "complete" ? (
         <AnswerText
           answer={message.content}
@@ -485,36 +609,44 @@ function MessageBubble({
       )}
 
       {citedLabels.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {message.sources.map((source) => (
-            <button
-              key={`${source.citation_label}-${source.document_id ?? "doc"}-${source.page_start ?? "p"}`}
-              type="button"
-              onClick={() => onCitation(source)}
-              className="rounded-full border border-slate-300 px-2 py-0.5 text-xs font-medium text-slate-800"
-            >
-              {source.citation_label}
-              {source.page_start !== null ? ` · page ${source.page_start}` : ""}
-            </button>
-          ))}
+        <div className="mt-3 border-t border-slate-100 pt-2">
+          <p className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            Sources
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {message.sources.map((source) => (
+              <button
+                key={`${source.citation_label}-${source.document_id ?? "doc"}-${source.page_start ?? "p"}`}
+                type="button"
+                onClick={() => onCitation(source)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:border-slate-900 hover:bg-slate-50"
+              >
+                <FileText className="h-3 w-3" aria-hidden="true" />
+                {source.citation_label}
+                {source.page_start !== null ? ` · page ${source.page_start}` : ""}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
       {message.state === "complete" ? (
-        <div className="mt-2 flex items-center gap-2 text-xs text-slate-600">
-          <span>Helpful?</span>
+        <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+          <span>Was this helpful?</span>
           <button
             type="button"
             aria-label="Rate answer helpful"
             aria-pressed={feedback === 1}
             disabled={feedbackPending}
             onClick={() => onFeedback(1)}
-            className={`rounded border px-2 py-0.5 ${
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition ${
               feedback === 1
                 ? "border-emerald-700 bg-emerald-50 text-emerald-900"
-                : "border-slate-300"
+                : "border-slate-300 hover:bg-slate-50"
             }`}
           >
+            <ThumbsUp className="h-3 w-3" aria-hidden="true" />
             Yes
           </button>
           <button
@@ -523,15 +655,15 @@ function MessageBubble({
             aria-pressed={feedback === -1}
             disabled={feedbackPending}
             onClick={() => onFeedback(-1)}
-            className={`rounded border px-2 py-0.5 ${
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 transition ${
               feedback === -1
                 ? "border-red-700 bg-red-50 text-red-900"
-                : "border-slate-300"
+                : "border-slate-300 hover:bg-slate-50"
             }`}
           >
+            <ThumbsDown className="h-3 w-3" aria-hidden="true" />
             No
           </button>
-          {message.model ? <span>· {message.model}</span> : null}
         </div>
       ) : null}
     </article>

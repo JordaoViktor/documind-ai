@@ -21,7 +21,7 @@ Implemented: authentication and workspace isolation (RLS), private document stor
 validated async ingestion (Celery/Redis transactional outbox), optional OCR for scoped
 PDFs, PostgreSQL/pgvector hybrid retrieval (vector + lexical boost), LangGraph RAG
 with citation validation/abstention, SSE chat with provisional token streaming and
-validated final answers, feedback, observability, in-memory/Redis-shared rate limits
+validated final answers, feedback, workspace deletion with full cleanup, observability, in-memory/Redis-shared rate limits
 and metrics, least-privilege worker/dispatcher DB roles, job reconciliation,
 evaluation harness, CI and an optional **study-only** AWS Terraform scaffold.
 

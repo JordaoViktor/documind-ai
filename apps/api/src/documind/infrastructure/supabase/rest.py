@@ -7,7 +7,7 @@ from uuid import UUID
 import httpx
 
 from documind.api.errors import AppError, UpstreamError
-from documind.domain.workspace import Workspace
+from documind.domain.workspace import Role, Workspace
 from documind.settings import Settings
 
 
@@ -91,6 +91,42 @@ class SupabaseWorkspaceRepository:
         if not isinstance(rows, list) or not rows:
             raise UpstreamError("Workspace was created but could not be read")
         return self._to_workspace(rows[0])
+
+    async def get_membership_role(self, workspace_id: UUID, user_id: UUID) -> Role | None:
+        rows = await self._client.request(
+            "GET",
+            "/workspace_members",
+            params={
+                "workspace_id": f"eq.{workspace_id}",
+                "user_id": f"eq.{user_id}",
+                "select": "role",
+                "limit": "1",
+            },
+        )
+        if not isinstance(rows, list) or not rows:
+            return None
+        try:
+            return Role(str(rows[0]["role"]))
+        except ValueError:
+            return None
+
+    async def begin_deletion(self, workspace_id: UUID) -> dict[str, Any]:
+        result = await self._client.request(
+            "POST",
+            "/rpc/begin_workspace_deletion",
+            json={"p_workspace_id": str(workspace_id)},
+        )
+        if not isinstance(result, dict):
+            raise UpstreamError("Unexpected workspace deletion response")
+        return result
+
+    async def delete_workspace(self, workspace_id: UUID) -> None:
+        await self._client.request(
+            "DELETE",
+            "/workspaces",
+            params={"id": f"eq.{workspace_id}"},
+            prefer="return=minimal",
+        )
 
     @staticmethod
     def _parse_id(value: Any) -> UUID:

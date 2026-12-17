@@ -54,24 +54,33 @@ class SupabaseStorageClient:
             raise UpstreamError("Could not store the uploaded file")
 
     def delete_object(self, key: str) -> None:
+        self.delete_objects([key])
+
+    def delete_objects(self, keys: list[str]) -> None:
+        if not keys:
+            return
         url = f"{self._base_url}/object/{self._bucket}"
-        try:
-            with httpx.Client(timeout=30.0) as client:
-                response = client.request(
-                    "DELETE",
-                    url,
-                    headers={**self._headers, "Content-Type": "application/json"},
-                    json={"prefixes": [key]},
+        for start in range(0, len(keys), 100):
+            batch = keys[start : start + 100]
+            try:
+                with httpx.Client(timeout=30.0) as client:
+                    response = client.request(
+                        "DELETE",
+                        url,
+                        headers={**self._headers, "Content-Type": "application/json"},
+                        json={"prefixes": batch},
+                    )
+            except httpx.HTTPError as exc:
+                raise StorageError("storage_unavailable", retryable=True) from exc
+            if response.status_code >= 400:
+                text = response.text.lower()
+                if response.status_code == 404 or "not found" in text:
+                    continue
+                raise StorageError(
+                    "storage_delete_failed",
+                    retryable=True,
+                    status_code=response.status_code,
                 )
-        except httpx.HTTPError as exc:
-            raise StorageError("storage_unavailable", retryable=True) from exc
-        if response.status_code >= 400:
-            text = response.text.lower()
-            if response.status_code == 404 or "not found" in text:
-                return
-            raise StorageError(
-                "storage_delete_failed", retryable=True, status_code=response.status_code
-            )
 
     def download_to_file(self, key: str, destination: Path, max_bytes: int) -> None:
         url = f"{self._base_url}/object/{self._bucket}/{key}"

@@ -25,7 +25,7 @@ export function AnswerText({ answer, sources, onCitation }: AnswerTextProps) {
             key={`${index}-citation`}
             type="button"
             onClick={() => onCitation(source)}
-            className="mx-0.5 rounded bg-slate-100 px-1 text-xs font-semibold text-slate-900 underline decoration-slate-400 underline-offset-2"
+            className="mx-0.5 inline-flex translate-y-[-1px] items-center rounded bg-slate-100 px-1.5 py-0.5 align-baseline text-[11px] font-semibold text-slate-900 underline decoration-slate-400 underline-offset-2 hover:bg-slate-200"
             aria-label={`Open source ${label}`}
           >
             {part}

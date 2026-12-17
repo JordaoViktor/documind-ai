@@ -84,3 +84,31 @@ test("upload, ask, cite, give feedback, abstain and mobile layout", async ({
   );
   expect(noOverflow).toBe(true);
 });
+
+
+test("owner can delete a workspace from the workspace page", async ({ page }) => {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const email = `e2e-del-${suffix}@example.com`;
+  const workspaceName = `Delete Workspace ${suffix}`;
+
+  await page.goto("/login");
+  await page.getByRole("tab", { name: "Create account" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("e2e-local-password-123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/workspaces$/);
+
+  await page.getByLabel("New workspace name").fill(workspaceName);
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}$/);
+
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete workspace?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(workspaceName);
+  await page.getByRole("button", { name: "Confirm delete workspace" }).click();
+
+  await expect(page).toHaveURL(/\/workspaces$/);
+  await expect(page.getByRole("heading", { name: "Workspaces" })).toBeVisible();
+  await expect(page.getByText(workspaceName)).toHaveCount(0);
+});
