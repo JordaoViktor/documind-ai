@@ -1,5 +1,6 @@
 """Extraction validation tests using synthetic fixtures and generated PDFs."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -80,3 +81,24 @@ def test_empty_text_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(IngestionError) as exc:
         extract_document(path, "text/plain", Settings())
     assert exc.value.code == "empty_document"
+
+
+def test_scanned_pdf_uses_ocr_when_available() -> None:
+    if shutil.which("tesseract") is None:
+        pytest.skip("tesseract binary not installed")
+    pytest.importorskip("pypdfium2")
+    pytest.importorskip("pytesseract")
+    result = extract_document(
+        FIXTURES / "scanned_leave_en.pdf",
+        PDF_MIME,
+        Settings(ocr_enabled=True),
+    )
+    assert result.metadata["extractor"] == "pypdf+ocr"
+    with pytest.raises(IngestionError) as exc:
+        extract_document(
+            FIXTURES / "scanned_leave_en.pdf",
+            PDF_MIME,
+            Settings(ocr_enabled=False),
+        )
+    assert exc.value.code == "scan_only_pdf"
+    assert "12" in result.pages[0].text

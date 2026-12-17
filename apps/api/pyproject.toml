@@ -23,6 +23,11 @@ dependencies = [
 ml = [
   "sentence-transformers>=3.3,<6",
 ]
+ocr = [
+  "pillow>=10,<13",
+  "pypdfium2>=4.30,<6",
+  "pytesseract>=0.3.13,<1",
+]
 
 [dependency-groups]
 dev = [

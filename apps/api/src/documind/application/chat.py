@@ -6,7 +6,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -106,6 +106,17 @@ class ChatRepository(Protocol):
         document_ids: list[UUID] | None,
         top_k: int,
         min_similarity: float,
+    ) -> list[RetrievedChunk]: ...
+
+    async def match_chunks_hybrid(
+        self,
+        workspace_id: UUID,
+        query_embedding: str,
+        query_text: str,
+        document_ids: list[UUID] | None,
+        top_k: int,
+        min_similarity: float,
+        lexical_weight: float,
     ) -> list[RetrievedChunk]: ...
 
     async def verify_chunks(
@@ -247,6 +258,16 @@ class ChatService:
                 raise ValueError("embedding dimension mismatch")
             vector_text = json.dumps(vector, separators=(",", ":"))
             scoped = [UUID(item) for item in document_ids] if document_ids else None
+            if self._settings.hybrid_search_enabled:
+                return await self._repo.match_chunks_hybrid(
+                    UUID(workspace_id),
+                    vector_text,
+                    question,
+                    scoped,
+                    self._settings.retrieval_top_k,
+                    self._settings.retrieval_min_similarity,
+                    self._settings.hybrid_lexical_weight,
+                )
             return await self._repo.match_chunks(
                 UUID(workspace_id),
                 vector_text,
@@ -255,15 +276,30 @@ class ChatService:
                 self._settings.retrieval_min_similarity,
             )
 
-        async def generate(system_prompt: str, user_prompt: str) -> str:
+        loop = asyncio.get_running_loop()
+
+        async def generate(
+            system_prompt: str,
+            user_prompt: str,
+            on_delta: Callable[[str], None],
+        ) -> str:
             request = GenerationRequest(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 max_tokens=self._settings.llm_max_output_tokens,
                 temperature=self._settings.llm_temperature,
             )
+
+            def thread_on_delta(text: str) -> None:
+                if self._settings.provisional_stream_enabled:
+                    loop.call_soon_threadsafe(on_delta, text)
+
             async with self._inference_lock:
-                return await asyncio.to_thread(self._llm.generate, request)
+                return await asyncio.to_thread(
+                    self._llm.generate_stream,
+                    request,
+                    thread_on_delta,
+                )
 
         graph = build_query_graph(
             retrieve=retrieve,
@@ -300,7 +336,13 @@ class ChatService:
                     return_when=asyncio.FIRST_COMPLETED,
                 )
                 if getter in done:
-                    yield _sse("status", getter.result())
+                    event = getter.result()
+                    if "delta_reset" in event:
+                        yield _sse("delta", {"text": "", "reset": True})
+                    elif "delta" in event:
+                        yield _sse("delta", {"text": str(event["delta"]), "reset": False})
+                    else:
+                        yield _sse("status", event)
                     continue
                 getter.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -310,7 +352,13 @@ class ChatService:
                 yield ": heartbeat\n\n"
 
             while not queue.empty():
-                yield _sse("status", queue.get_nowait())
+                event = queue.get_nowait()
+                if "delta_reset" in event:
+                    yield _sse("delta", {"text": "", "reset": True})
+                elif "delta" in event:
+                    yield _sse("delta", {"text": str(event["delta"]), "reset": False})
+                else:
+                    yield _sse("status", event)
 
             result: dict[str, Any] = await task
             answer = str(result.get("answer", abstention_message(prepared.question)))

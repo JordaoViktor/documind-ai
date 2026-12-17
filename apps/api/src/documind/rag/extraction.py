@@ -80,6 +80,11 @@ def _extract_pdf(path: Path, settings: Settings) -> ExtractedDocument:
             raise IngestionError("extraction_limit_exceeded", retryable=False)
         pages.append(ExtractedPage(page_number=index, text=text))
 
+    if total_chars < MIN_PDF_TEXT_CHARS and settings.ocr_enabled:
+        ocr_document = _extract_pdf_ocr(path, settings)
+        if ocr_document is not None:
+            return ocr_document
+
     if total_chars < MIN_PDF_TEXT_CHARS:
         raise IngestionError("scan_only_pdf", retryable=False)
 
@@ -90,6 +95,57 @@ def _extract_pdf(path: Path, settings: Settings) -> ExtractedDocument:
             "extractor_version": pypdf.__version__,
             "page_count": page_count,
             "empty_pages": empty_pages,
+            "char_count": total_chars,
+        },
+    )
+
+
+def _extract_pdf_ocr(path: Path, settings: Settings) -> ExtractedDocument | None:
+    try:
+        import pypdfium2  # type: ignore[import-untyped]
+        import pytesseract  # type: ignore[import-untyped]
+    except ImportError:
+        return None
+    try:
+        pdf = pypdfium2.PdfDocument(str(path))
+    except Exception:
+        return None
+    pages: list[ExtractedPage] = []
+    total_chars = 0
+    page_count = len(pdf)
+    if page_count > settings.max_pdf_pages:
+        raise IngestionError("too_many_pages", retryable=False)
+    try:
+        for index in range(page_count):
+            page = pdf[index]
+            bitmap = page.render(scale=2.5)
+            image = bitmap.to_pil()
+            try:
+                raw_text = pytesseract.image_to_string(image, lang=settings.ocr_language)
+            except pytesseract.TesseractNotFoundError:
+                return None
+            except Exception:
+                return None
+            text = normalize_text(raw_text)
+            if not text:
+                continue
+            total_chars += len(text)
+            if total_chars > settings.max_extracted_chars:
+                raise IngestionError("extraction_limit_exceeded", retryable=False)
+            pages.append(ExtractedPage(page_number=index + 1, text=text))
+    except IngestionError:
+        raise
+    except Exception:
+        return None
+    if total_chars < MIN_PDF_TEXT_CHARS:
+        return None
+    return ExtractedDocument(
+        pages=pages,
+        metadata={
+            "extractor": "pypdf+ocr",
+            "ocr_language": settings.ocr_language,
+            "page_count": page_count,
+            "empty_pages": page_count - len(pages),
             "char_count": total_chars,
         },
     )

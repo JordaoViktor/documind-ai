@@ -19,7 +19,7 @@ E2E_PROVIDERS="${E2E_PROVIDERS:-fake}"
 if [ "$E2E_PROVIDERS" = "fake" ]; then
   export EMBEDDING_PROVIDER=fake
   export LLM_PROVIDER=fake
-  export RETRIEVAL_MIN_SIMILARITY=0.15
+  export RETRIEVAL_MIN_SIMILARITY=0.32
 fi
 
 if ! python3 - <<'PY'

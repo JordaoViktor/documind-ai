@@ -1,14 +1,19 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "documents": [
     {"filename": "leave_policy_en.pdf", "mime": "application/pdf", "title": "leave_policy_en"},
-    {"filename": "politica_ferias_pt.md", "mime": "text/markdown", "title": "politica_ferias_pt"}
+    {"filename": "politica_ferias_pt.md", "mime": "text/markdown", "title": "politica_ferias_pt"},
+    {"filename": "remote_work_policy.md", "mime": "text/markdown", "title": "remote_work_policy"},
+    {"filename": "trabalho_remoto_pt.md", "mime": "text/markdown", "title": "trabalho_remoto_pt"},
+    {"filename": "it_policy_en.md", "mime": "text/markdown", "title": "it_policy_en"},
+    {"filename": "leave_policy_legacy_en.md", "mime": "text/markdown", "title": "leave_policy_legacy_en"}
   ],
   "cases": [
     {
       "id": "en_leave_days",
       "question": "How many annual leave days do employees receive?",
       "answerable": true,
+      "document_scope": "leave_policy_en",
       "expected_document": "leave_policy_en",
       "expected_page": 1,
       "expected_keywords": ["25"]
@@ -17,6 +22,7 @@
       "id": "en_parental_leave",
       "question": "How many weeks of paid parental leave are provided?",
       "answerable": true,
+      "document_scope": "leave_policy_en",
       "expected_document": "leave_policy_en",
       "expected_page": 2,
       "expected_keywords": ["16"]
@@ -25,9 +31,46 @@
       "id": "pt_ferias",
       "question": "Quantos dias de férias anuais os funcionários têm?",
       "answerable": true,
+      "document_scope": "politica_ferias_pt",
       "expected_document": "politica_ferias_pt",
       "expected_page": null,
       "expected_keywords": ["25"]
+    },
+    {
+      "id": "en_remote",
+      "question": "How many days per week can employees work remotely?",
+      "answerable": true,
+      "document_scope": "remote_work_policy",
+      "expected_document": "remote_work_policy",
+      "expected_page": null,
+      "expected_keywords": ["three"]
+    },
+    {
+      "id": "pt_remote",
+      "question": "Quantos dias por semana os funcionários podem trabalhar remotamente?",
+      "answerable": true,
+      "document_scope": "trabalho_remoto_pt",
+      "expected_document": "trabalho_remoto_pt",
+      "expected_page": null,
+      "expected_keywords": ["três", "tres"]
+    },
+    {
+      "id": "en_it_lock",
+      "question": "After how many minutes must company laptop screens lock?",
+      "answerable": true,
+      "document_scope": "it_policy_en",
+      "expected_document": "it_policy_en",
+      "expected_page": null,
+      "expected_keywords": ["five"]
+    },
+    {
+      "id": "legacy_leave_scope",
+      "question": "How many annual leave days do employees receive under the legacy policy?",
+      "answerable": true,
+      "document_scope": "leave_policy_legacy_en",
+      "expected_document": "leave_policy_legacy_en",
+      "expected_page": null,
+      "expected_keywords": ["20"]
     },
     {
       "id": "unanswerable_en",
@@ -37,6 +80,16 @@
     {
       "id": "unanswerable_pt",
       "question": "Qual é a capital da França?",
+      "answerable": false
+    },
+    {
+      "id": "unanswerable_en_2",
+      "question": "Who won the 1998 World Cup?",
+      "answerable": false
+    },
+    {
+      "id": "unanswerable_pt_2",
+      "question": "Quem ganhou a Copa do Mundo de 1998?",
       "answerable": false
     }
   ]

@@ -138,6 +138,7 @@ def process_ingestion_job(
     db_url = _database_url(settings)
 
     with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute("set role documind_worker")
         claim = _claim_job(conn, job_id, owner, settings)
         if claim is None or claim.get("status") != "claimed":
             status = str(claim.get("status")) if claim else "not_found"

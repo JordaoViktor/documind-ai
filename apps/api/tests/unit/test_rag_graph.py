@@ -59,8 +59,8 @@ async def test_grounded_answer_has_server_assembled_citation() -> None:
         del workspace_id, question, document_ids
         return [chunk]
 
-    async def generate(system_prompt: str, user_prompt: str) -> str:
-        del system_prompt, user_prompt
+    async def generate(system_prompt: str, user_prompt: str, on_delta: object) -> str:
+        del system_prompt, user_prompt, on_delta
         return json.dumps(
             {
                 "answer": "Employees receive 25 days [S1].",
@@ -92,9 +92,9 @@ async def test_invalid_citation_triggers_one_repair_attempt_then_succeeds() -> N
         del workspace_id, question, document_ids
         return [chunk]
 
-    async def generate(system_prompt: str, user_prompt: str) -> str:
+    async def generate(system_prompt: str, user_prompt: str, on_delta: object) -> str:
         nonlocal calls
-        del system_prompt, user_prompt
+        del system_prompt, user_prompt, on_delta
         calls += 1
         if calls == 1:
             return json.dumps(
@@ -131,8 +131,8 @@ async def test_invalid_answer_after_retry_abstains() -> None:
         del workspace_id, question, document_ids
         return [chunk]
 
-    async def generate(system_prompt: str, user_prompt: str) -> str:
-        del system_prompt, user_prompt
+    async def generate(system_prompt: str, user_prompt: str, on_delta: object) -> str:
+        del system_prompt, user_prompt, on_delta
         return "not valid json"
 
     graph = build_query_graph(retrieve=retrieve, generate=generate, settings=_settings())
@@ -155,9 +155,9 @@ async def test_no_evidence_abstains_without_calling_llm() -> None:
         del workspace_id, question, document_ids
         return []
 
-    async def generate(system_prompt: str, user_prompt: str) -> str:
+    async def generate(system_prompt: str, user_prompt: str, on_delta: object) -> str:
         nonlocal called
-        del system_prompt, user_prompt
+        del system_prompt, user_prompt, on_delta
         called = True
         return "{}"
 
@@ -181,8 +181,10 @@ async def test_emit_receives_stage_status_events() -> None:
         del workspace_id, question, document_ids
         return [chunk]
 
-    async def generate(system_prompt: str, user_prompt: str) -> str:
+    async def generate(system_prompt: str, user_prompt: str, on_delta: object) -> str:
         del system_prompt, user_prompt
+        if callable(on_delta):
+            on_delta("25 days")
         return json.dumps(
             {
                 "answer": "25 days [S1]",
@@ -206,5 +208,6 @@ async def test_emit_receives_stage_status_events() -> None:
         state,
         config={"configurable": {"emit": events.append}},
     )
-    stages = [event.get("stage") for event in events]
+    stages = [event.get("stage") for event in events if "stage" in event]
     assert stages == ["retrieving", "retrieved", "generating", "validating_answer"]
+    assert {"delta": "25 days"} in events

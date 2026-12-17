@@ -189,3 +189,44 @@ Notes / blockers:
   awareness (baseline non-zero due NAT/ALB/Fargate/Redis).
 - ALB TLS/ACM, private ingress, shared Redis auth token, dedicated DB login roles and
   remote state hardening remain pre-production items documented in the runbook.
+
+
+## Phase 7 — Optional evolution improvements
+
+Status: COMPLETE (verified 2026-12-16)
+
+Deliverables:
+- OCR for scanned PDFs: optional `ocr` extra (`pypdfium2`/`pytesseract`/`pillow`)
+  plus `tesseract` binary; `OCR_ENABLED`/`OCR_LANGUAGE` settings; scanned fixture
+  `scanned_leave_en.pdf`; graceful `scan_only_pdf` fallback if unavailable; unit test.
+- Hybrid search/reranking: `match_document_chunks_hybrid` combines vector cosine with
+  bounded lexical `ts_rank_cd` boost (`HYBRID_SEARCH_ENABLED`,
+  `HYBRID_LEXICAL_WEIGHT=0.15`) under the same membership/scope/ready checks; fake and
+  real integration coverage; randomized lexical ranking test.
+- Provisional token streaming: Ollama JSON streaming + `delta` SSE events (reset on
+  repair, clearly marked provisional in UI); only validated `final` is persisted and
+  authoritative; `PROVISIONAL_STREAM_ENABLED`; fake provider stream + unit tests.
+- Least-privilege worker/dispatcher DB roles: `documind_worker` and
+  `documind_dispatcher` NOLOGIN roles with only RPC execute grants (no table access);
+  dispatcher moved to outbox RPCs; workers `SET ROLE` after connecting; security tests
+  prove direct table reads are denied.
+- Shared Redis rate limit/metrics: `RATE_LIMIT_BACKEND=redis` and
+  `METRICS_BACKEND=redis` (Lua sliding window + Redis hash counters) with memory
+  fallback; integration tests prove cross-instance sharing; default remains memory.
+- Expanded evaluation dataset v1.1: 11 cases / 6 EN+PT documents (remote work, IT
+  policy, legacy scoped leave) with document scope support; fake threshold 0.32;
+  docs/evaluation updated.
+
+Verification:
+- Backend: 55 unit + 15 integration + 3 security = **73 passed**; coverage **81%**.
+- Frontend: 5 Vitest; build; Playwright E2E fake passed (~5s) and real providers
+  (e5-small + Ollama qwen3:4b) passed (~17.9s) with provisional streaming/hybrid.
+- `make eval-fake` (11 cases): all metrics 1.0, cross-tenant 0.
+- `make eval` real (11 cases): recall@k 1.0, MRR 1.0, citation validity 1.0, keyword
+  match 1.0, abstention accuracy 1.0, cross-tenant 0, p50 563 ms / p95 4937 ms.
+- OCR fixture extraction verified locally with tesseract 5.5.5.
+
+Notes:
+- OCR language defaults to `eng`; install `tesseract-lang` for other languages.
+- Cloud ECS roles use Supabase Cloud login roles; ensure they are members of the
+  NOLOGIN least-privilege roles or connect directly as those roles.

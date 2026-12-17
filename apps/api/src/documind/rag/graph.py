@@ -16,7 +16,7 @@ from documind.rag.validation import (
 from documind.settings import Settings
 
 RetrieveFn = Callable[[str, str, list[str] | None], Awaitable[list[RetrievedChunk]]]
-GenerateFn = Callable[[str, str], Awaitable[str]]
+GenerateFn = Callable[[str, str, Callable[[str], None]], Awaitable[str]]
 
 
 class QueryState(TypedDict, total=False):
@@ -91,7 +91,13 @@ def build_query_graph(
             max_context_chars=settings.max_context_chars,
             repair_note="; ".join(errors) if errors else None,
         )
-        raw = await generate(prompt.system_prompt, prompt.user_prompt)
+        _emit(config, {"delta_reset": True})
+
+        def on_delta(text: str) -> None:
+            if text:
+                _emit(config, {"delta": text})
+
+        raw = await generate(prompt.system_prompt, prompt.user_prompt, on_delta)
         elapsed = int((time.perf_counter() - started) * 1000)
         timings = dict(state.get("timings", {}))
         timings["generation_ms"] = timings.get("generation_ms", 0) + elapsed

@@ -219,6 +219,7 @@ export async function sendFeedback(
 
 export interface StreamHandlers {
   onStatus: (stage: string, payload: Record<string, unknown>) => void;
+  onDelta?: (text: string, reset: boolean) => void;
   onFinal: (final: FinalAnswerEvent) => void;
   onError: (error: { code: string; message: string; request_id?: string }) => void;
 }
@@ -274,6 +275,11 @@ export async function streamQuestion(
       const data = JSON.parse(event.data) as Record<string, unknown>;
       if (event.event === "status") {
         handlers.onStatus(String(data.stage ?? "processing"), data);
+      } else if (event.event === "delta") {
+        handlers.onDelta?.(
+          typeof data.text === "string" ? data.text : "",
+          data.reset === true,
+        );
       } else if (event.event === "final") {
         receivedFinal = true;
         handlers.onFinal(data as unknown as FinalAnswerEvent);

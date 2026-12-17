@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     llm_disable_thinking: bool = True
     retrieval_top_k: int = Field(default=8, ge=1, le=20)
     retrieval_min_similarity: float = Field(default=0.79, ge=0.0, le=1.0)
+    hybrid_search_enabled: bool = True
+    hybrid_lexical_weight: float = Field(default=0.15, ge=0.0, le=1.0)
+    provisional_stream_enabled: bool = True
     graph_max_retries: int = Field(default=1, ge=0, le=1)
     max_question_chars: int = Field(default=2000, ge=1, le=4000)
     max_context_chars: int = Field(default=8000, ge=500, le=50000)
@@ -70,13 +73,17 @@ class Settings(BaseSettings):
 
     allow_paid_providers: bool = False
     rate_limit_enabled: bool = True
+    rate_limit_backend: Literal["memory", "redis"] = "memory"
     rate_limit_requests: int = Field(default=120, ge=1, le=10000)
     rate_limit_window_seconds: int = Field(default=60, ge=1)
     metrics_enabled: bool = True
+    metrics_backend: Literal["memory", "redis"] = "memory"
     reconcile_interval_seconds: float = Field(default=60.0, ge=5.0, le=3600.0)
     reconcile_batch_size: int = Field(default=100, ge=1, le=1000)
     max_upload_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     max_pdf_pages: int = Field(default=200, ge=1)
+    ocr_enabled: bool = True
+    ocr_language: str = "eng"
     log_level: str = "INFO"
 
     @field_validator("chunk_overlap_tokens")

@@ -110,6 +110,12 @@ async def evaluate_user(settings: Any, token: str, user_id: str) -> dict[str, An
         per_case: list[dict[str, Any]] = []
 
         for case in dataset["cases"]:
+            scoped_ids = None
+            if case.get("document_scope"):
+                scoped_document_id = document_ids.get(case["document_scope"])
+                if scoped_document_id is None:
+                    raise RuntimeError(f"scope document missing: {case['document_scope']}")
+                scoped_ids = [scoped_document_id]
             vector = provider.embed_query(case["question"])
             vector_text = json.dumps(vector, separators=(",", ":"))
             retrieved = httpx.post(
@@ -122,7 +128,7 @@ async def evaluate_user(settings: Any, token: str, user_id: str) -> dict[str, An
                 json={
                     "p_workspace_id": workspace_id,
                     "p_query_embedding": vector_text,
-                    "p_document_ids": None,
+                    "p_document_ids": scoped_ids,
                     "p_top_k": settings.retrieval_top_k,
                     "p_min_similarity": settings.retrieval_min_similarity,
                 },
@@ -148,7 +154,10 @@ async def evaluate_user(settings: Any, token: str, user_id: str) -> dict[str, An
             response = await client.post(
                 f"/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages",
                 headers=headers,
-                json={"question": case["question"]},
+                json={
+                    "question": case["question"],
+                    "document_ids": scoped_ids,
+                },
             )
             response.raise_for_status()
             latency_ms = int((time.perf_counter() - started) * 1000)

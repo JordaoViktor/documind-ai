@@ -63,7 +63,7 @@ eval:
 	uv run --directory $(API_DIR) python ../../scripts/evaluate.py
 
 eval-fake:
-	EMBEDDING_PROVIDER=fake LLM_PROVIDER=fake RETRIEVAL_MIN_SIMILARITY=0.15 uv run --directory $(API_DIR) python ../../scripts/evaluate.py
+	EMBEDDING_PROVIDER=fake LLM_PROVIDER=fake RETRIEVAL_MIN_SIMILARITY=0.32 uv run --directory $(API_DIR) python ../../scripts/evaluate.py
 
 smoke:
 	uv run --directory $(API_DIR) python ../../scripts/smoke_ingestion.py

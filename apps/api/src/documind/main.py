@@ -49,6 +49,7 @@ def _error_body(
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
+    metrics.configure(settings.redis_url if settings.metrics_backend == "redis" else None)
     app = FastAPI(
         title="DocuMind AI API",
         version=__version__,

@@ -24,6 +24,7 @@ def _database_url(settings: Settings) -> str:
 def reconcile_once(settings: Settings | None = None) -> dict[str, int]:
     settings = settings or get_settings()
     with psycopg.connect(_database_url(settings), autocommit=True) as conn:
+        conn.execute("set role documind_dispatcher")
         row = conn.execute(
             "select private.reconcile_stale_leases(%s) as result",
             (settings.reconcile_batch_size,),

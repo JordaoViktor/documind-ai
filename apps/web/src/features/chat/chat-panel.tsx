@@ -47,6 +47,7 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
   const [stage, setStage] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
+  const [provisionalText, setProvisionalText] = useState("");
   const [sourceSelection, setSourceSelection] = useState<SourceSelection | null>(
     null,
   );
@@ -113,6 +114,7 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
     setStreaming(true);
     setStage("validating");
     setPendingQuestion(cleaned);
+    setProvisionalText("");
     setQuestion("");
     const controller = new AbortController();
     abortRef.current = controller;
@@ -128,7 +130,12 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
         token,
         {
           onStatus: (nextStage) => setStage(nextStage),
-          onFinal: () => setStage(null),
+          onDelta: (text, reset) =>
+            setProvisionalText((previous) => (reset ? text : previous + text)),
+          onFinal: () => {
+            setStage(null);
+            setProvisionalText("");
+          },
           onError: (error) => {
             setStreamError(
               `${error.message}${error.request_id ? ` (request ${error.request_id})` : ""}`,
@@ -149,6 +156,7 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
       setStreaming(false);
       setPendingQuestion(null);
       setStage(null);
+      setProvisionalText("");
       abortRef.current = null;
       await queryClient.invalidateQueries({
         queryKey: ["messages", workspaceId, activeConversationId],
@@ -321,6 +329,19 @@ export function ChatPanel({ workspaceId, token, documents }: ChatPanelProps) {
               <p role="status" className="text-xs text-slate-600">
                 {stage ? stageLabel(stage) : "Working..."}
               </p>
+              {provisionalText ? (
+                <div
+                  className="max-w-[95%] rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 shadow-sm"
+                  aria-label="Provisional answer"
+                >
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                    Provisional answer (not yet validated)
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                    {provisionalText}
+                  </p>
+                </div>
+              ) : null}
             </>
           ) : null}
           {feedbackError ? (

@@ -298,6 +298,48 @@ class SupabaseChatRepository:
             for row in result
         ]
 
+    async def match_chunks_hybrid(
+        self,
+        workspace_id: UUID,
+        query_embedding: str,
+        query_text: str,
+        document_ids: list[UUID] | None,
+        top_k: int,
+        min_similarity: float,
+        lexical_weight: float,
+    ) -> list[RetrievedChunk]:
+        result = await self._client.request(
+            "POST",
+            "/rpc/match_document_chunks_hybrid",
+            json={
+                "p_workspace_id": str(workspace_id),
+                "p_query_embedding": query_embedding,
+                "p_query_text": query_text,
+                "p_document_ids": ([str(item) for item in document_ids] if document_ids else None),
+                "p_top_k": top_k,
+                "p_min_similarity": min_similarity,
+                "p_lexical_weight": lexical_weight,
+            },
+        )
+        if not isinstance(result, list):
+            raise UpstreamError("Unexpected retrieval response")
+        return [
+            RetrievedChunk(
+                chunk_id=UUID(str(row["chunk_id"])),
+                workspace_id=UUID(str(row["workspace_id"])),
+                document_id=UUID(str(row["document_id"])),
+                version_id=UUID(str(row["version_id"])),
+                version=int(row["version"]),
+                document_title=str(row["document_title"]),
+                chunk_index=int(row["chunk_index"]),
+                page_start=int(row["page_start"]) if row.get("page_start") is not None else None,
+                page_end=int(row["page_end"]) if row.get("page_end") is not None else None,
+                text=str(row["text"]),
+                similarity=float(row["similarity"]),
+            )
+            for row in result
+        ]
+
     async def verify_chunks(
         self,
         workspace_id: UUID,

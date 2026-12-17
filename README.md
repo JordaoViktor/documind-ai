@@ -18,10 +18,12 @@ files with document/page citations. It runs locally without paid AI APIs (Supaba
 local, Redis, Ollama, Sentence Transformers).
 
 Implemented: authentication and workspace isolation (RLS), private document storage,
-validated async ingestion (Celery/Redis transactional outbox), PostgreSQL/pgvector
-retrieval, LangGraph RAG with citation validation/abstention, SSE chat, feedback,
-observability, rate limiting, job reconciliation, evaluation harness, CI and an
-optional **study-only** AWS Terraform scaffold.
+validated async ingestion (Celery/Redis transactional outbox), optional OCR for scoped
+PDFs, PostgreSQL/pgvector hybrid retrieval (vector + lexical boost), LangGraph RAG
+with citation validation/abstention, SSE chat with provisional token streaming and
+validated final answers, feedback, observability, in-memory/Redis-shared rate limits
+and metrics, least-privilege worker/dispatcher DB roles, job reconciliation,
+evaluation harness, CI and an optional **study-only** AWS Terraform scaffold.
 
 ## Quick start (local, no paid services)
 
@@ -66,14 +68,15 @@ make coverage      # backend full-suite coverage report
 ```
 
 Verified locally (2026-12-16, Apple Silicon M4 Pro 48 GB):
-- Backend 64 tests passed (51 unit, 10 integration, 3 security), coverage 82%.
+- Backend 73 tests passed (55 unit, 15 integration, 3 security), coverage 81%.
 - Frontend 5 Vitest tests, build success, 1 Playwright E2E flow passed.
 - CI green on GitHub (backend, frontend, integration/security, E2E, Docker builds,
   Terraform validation).
-- Real local RAG evaluation (5-case synthetic EN/PT dataset, `multilingual-e5-small`,
-  Ollama `qwen3:4b`): recall@k 1.0, MRR 1.0, citation validity 1.0, abstention
-  accuracy 1.0, cross-tenant results 0, p50 474 ms / p95 4059 ms. Small synthetic
-  sample; details and limitations in [`docs/evaluation.md`](docs/evaluation.md).
+- Real local RAG evaluation (11-case synthetic EN/PT dataset, `multilingual-e5-small`,
+  Ollama `qwen3:4b`, hybrid retrieval): recall@k 1.0, MRR 1.0, citation validity 1.0,
+  keyword match 1.0, abstention accuracy 1.0, cross-tenant results 0, p50 563 ms /
+  p95 4937 ms. Small synthetic sample; details and limitations in
+  [`docs/evaluation.md`](docs/evaluation.md).
 - More docs: [`docs/architecture.md`](docs/architecture.md),
   [`docs/security.md`](docs/security.md),
   [`docs/runbooks/ingestion.md`](docs/runbooks/ingestion.md),

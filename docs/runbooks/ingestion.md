@@ -54,3 +54,26 @@
 - `GET /metrics` exposes low-cardinality Prometheus text counters (disabled when
   `METRICS_ENABLED=false`).
 - Rate limits return HTTP 429 `code=rate_limited` (per-user sliding window, in-process).
+
+
+## Improvements (Phase 7)
+- OCR: scanned PDFs with no extractable text are OCR'd via `pypdfium2` +
+  `pytesseract` when `OCR_ENABLED=true` and the optional `ocr` extra
+  (`uv sync --directory apps/api --extra ocr`) plus the `tesseract` binary
+  (e.g. `brew install tesseract` / `apt-get install tesseract-ocr`) are present.
+  Without them, the document fails clearly as `scan_only_pdf`; language is
+  `OCR_LANGUAGE` (default `eng`).
+- Hybrid retrieval: `HYBRID_SEARCH_ENABLED=true` uses
+  `match_document_chunks_hybrid` (vector cosine + bounded lexical `ts_rank_cd`
+  boost, `HYBRID_LEXICAL_WEIGHT=0.15`) with the same membership/document-scope/
+  ready-version checks and threshold.
+- Provisional streaming: Ollama streams JSON-mode chunks; the API emits `delta`
+  SSE events (marked provisional/reset on repair) while `final` remains the only
+  validated persisted answer. Disable with `PROVISIONAL_STREAM_ENABLED=false`.
+- Least-privilege DB roles: `documind_worker` (claim/progress/fail/complete RPCs)
+  and `documind_dispatcher` (outbox claim/mark/reconcile RPCs) have no table
+  privileges; workers connect then `SET ROLE` (local membership granted to
+  postgres; cloud login roles should be members or connect directly).
+- Shared Redis limiter/metrics: set `RATE_LIMIT_BACKEND=redis` and
+  `METRICS_BACKEND=redis` for multi-instance; falls back to memory with a safe
+  warning on Redis errors. Defaults stay `memory` for standalone resilience.

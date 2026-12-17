@@ -146,6 +146,7 @@ async def test_rag_answer_citations_history_feedback_and_abstention(
         )
         event_names = [name for name, _ in events]
         assert "status" in event_names
+        assert "delta" in event_names
         assert "final" in event_names
         stages = [data.get("stage") for name, data in events if name == "status"]
         assert "retrieving" in stages
@@ -252,7 +253,21 @@ async def test_rag_answer_citations_history_feedback_and_abstention(
         )
         assert any("three days" in citation["excerpt"] for citation in scoped_final["citations"])
 
-        # Cross-tenant conversation access is denied (404 avoids existence leaks).
+        # Hybrid lexical retrieval ranks exact keyword matches even with a weak vector.
+        hybrid_vector = FakeEmbeddingProvider(384).embed_query("unrelated-vector-xyz")
+        async with httpx.AsyncClient(timeout=10.0) as rest_client:
+            hybrid = await rest_client.post(
+                f"{local_supabase.api_url}/rest/v1/rpc/match_document_chunks_hybrid",
+                headers=rest_headers(local_supabase, user),
+                json={
+                    "p_workspace_id": workspace_id,
+                    "p_query_embedding": json.dumps(hybrid_vector, separators=(",", ":")),
+                    "p_query_text": "three days remotely manager approval",
+                    "p_top_k": 8,
+                    "p_min_similarity": -1.0,
+                    "p_lexical_weight": 1.0,
+                },
+            )
         other: AuthUser = user_factory()
         other_workspace = await _create_workspace(client, other, "Other RAG Tenant")
         denied_history = await client.get(
@@ -303,6 +318,11 @@ async def test_rag_answer_citations_history_feedback_and_abstention(
         assert cross.status_code == 200 and cross.json() == []
         assert wrong_doc.status_code == 200
         assert all(row["document_id"] == remote_doc_id for row in wrong_doc.json())
+        assert hybrid.status_code == 200, hybrid.text
+        hybrid_rows = hybrid.json()
+        assert hybrid_rows
+        assert hybrid_rows[0]["document_id"] == remote_doc_id
+        assert hybrid_rows[0]["lexical_score"] > 0
 
         await client.delete(
             f"/api/v1/workspaces/{workspace_id}/documents/{document_id}",

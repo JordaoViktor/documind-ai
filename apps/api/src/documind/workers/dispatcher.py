@@ -36,30 +36,13 @@ def dispatch_once(
     published_count = 0
 
     with psycopg.connect(_database_url(settings), autocommit=True) as conn:
+        conn.execute("set role documind_dispatcher")
         rows = conn.execute(
-            """
-            with due as (
-              select id
-              from private.outbox_events
-              where publish_status in ('pending', 'failed')
-                and available_at <= now()
-                and (lease_expires_at is null or lease_expires_at < now())
-                and attempts < %s
-              order by available_at
-              limit %s
-              for update skip locked
-            )
-            update private.outbox_events e
-            set attempts = e.attempts + 1,
-                lease_expires_at = now() + make_interval(secs => %s)
-            from due
-            where e.id = due.id
-            returning e.id, e.job_id, e.attempts
-            """,
+            "select event_id, job_id, attempts from private.claim_outbox_events(%s, %s, %s)",
             (
-                settings.outbox_max_attempts,
                 settings.outbox_batch_size,
                 settings.outbox_lease_seconds,
+                settings.outbox_max_attempts,
             ),
         ).fetchall()
 
@@ -72,15 +55,8 @@ def dispatch_once(
                     settings.outbox_backoff_base_seconds * (2 ** max(int(attempts) - 1, 0)),
                 )
                 conn.execute(
-                    """
-                    update private.outbox_events
-                    set publish_status = 'failed',
-                        lease_expires_at = null,
-                        last_error_code = 'broker_publish_failed',
-                        available_at = now() + make_interval(secs => %s)
-                    where id = %s
-                    """,
-                    (backoff, event_id),
+                    "select private.mark_outbox_failed(%s, %s)",
+                    (event_id, backoff),
                 )
                 logger.warning(
                     "outbox_publish_failed event_id=%s attempts=%s",
@@ -89,14 +65,7 @@ def dispatch_once(
                 )
             else:
                 conn.execute(
-                    """
-                    update private.outbox_events
-                    set publish_status = 'published',
-                        published_at = now(),
-                        lease_expires_at = null,
-                        last_error_code = null
-                    where id = %s
-                    """,
+                    "select private.mark_outbox_published(%s)",
                     (event_id,),
                 )
                 published_count += 1

@@ -121,6 +121,7 @@ async def test_rate_limit_returns_429_after_configured_limit(
     user: AuthUser = user_factory()
     limited = Settings(
         rate_limit_enabled=True,
+        rate_limit_backend="memory",
         rate_limit_requests=2,
         rate_limit_window_seconds=60,
     )

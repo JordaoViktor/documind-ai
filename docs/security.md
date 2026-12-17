@@ -25,9 +25,9 @@ This document tracks the threat model and controls; phases are noted.
 | Role escalation | Only owner can mutate memberships; members cannot add themselves to a workspace | Phase 1 implemented/tested |
 | Conversation privacy | Owner-only policies; second user cannot read conversation/messages | Phase 1 implemented/tested |
 | Malicious upload / path traversal | Extension + magic-byte validation, 20 MiB cap, 200-page cap, UTF-8 check, encrypted/scan-only/invalid rejection, server-generated IDs, sanitized titles, bounded temp files, private caller-scoped Storage upload | Phase 2 implemented/tested |
-| Prompt injection in documents | Read-only RAG graph, delimited/escaped untrusted evidence, no tools/network actions, structured answer validation, server-assembled citations, bounded context/retries | Phase 3 implemented/tested |
+| Prompt injection in documents | Read-only RAG graph, delimited/escaped untrusted evidence, no tools/network actions, structured answer validation, server-assembled citations, bounded context/retries, provisional tokens clearly unvalidated | Phase 3/7 implemented/tested |
 | SSRF | Ollama base URL, model name and worker/dispatcher URLs are server configuration only; retrieval is workspace-scoped RPC | Phase 3 implemented |
-| Denial of service | Upload bounds, worker leases/time limits, bounded retrieval/context/output, single inference semaphore, per-user sliding-window rate limit (HTTP 429), job/outbox lease reconciliation | Phase 5 implemented/tested |
+| Denial of service | Upload bounds, worker leases/time limits, bounded retrieval/context/output, single inference semaphore, per-user sliding-window rate limit (memory/Redis shared, HTTP 429), job/outbox lease reconciliation | Phase 5/7 implemented/tested |
 | Secret leakage | SecretStr settings, `.env` ignored, JSON logs with request/job IDs only (no text/prompts/tokens/URLs), safe error envelope, detect-private-key pre-commit hook, secret scan before commits | Implemented; CI secret scanning not configured |
 | Deletion races | `deleting` state first, jobs/outbox cancelled, Storage removed, doc row cascade, worker completion checks lease/state and never reactivates deleted docs | Phase 2 implemented/tested |
 
@@ -48,7 +48,8 @@ This document tracks the threat model and controls; phases are noted.
 - Threat model tests cover cross-tenant IDOR, RLS bypass attempts, storage isolation,
   forged/expired/mis-audienced tokens, role escalation, conversation ownership,
   malformed/oversized/encrypted/scan-only uploads, deletion race, rate limit 429,
-  citation validation and prompt-injection escaping.
+  citation validation, prompt-injection escaping, and least-privilege DB roles
+  (worker/dispatcher cannot read public/private tables directly).
 - Worker/dispatcher connect with the local Postgres URL and call only narrow
   `private.*` security-definer RPCs (leases, retries, atomic completion). Separate
   least-privilege login roles are a Phase 5 hardening item; Storage service-role key

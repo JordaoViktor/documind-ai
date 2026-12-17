@@ -52,11 +52,11 @@ def get_access_token(
     return credentials.credentials
 
 
-def rate_limit_dependency(
+async def rate_limit_dependency(
     user: CurrentUser,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> None:
-    enforce_rate_limit(str(user.id), settings)
+    await enforce_rate_limit(str(user.id), settings)
 
 
 RateLimited = Annotated[None, Depends(rate_limit_dependency)]
