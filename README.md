@@ -2,112 +2,102 @@
 
 **Local-first document intelligence, powered by retrieval-augmented generation (RAG).**
 
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Status](https://img.shields.io/badge/status-local%20MVP-green)
 ![Python](https://img.shields.io/badge/Python-FastAPI-3776AB?logo=python&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-TypeScript-000000?logo=nextdotjs)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Ollama](https://img.shields.io/badge/LLM-Ollama-333333)
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-green)
 ![License](https://img.shields.io/badge/license-MIT-blue)
-
-> **Project status:** Early development. This README describes the intended architecture and roadmap, not a completed or deployed application. Setup instructions and verified results will be added as implementation progresses.
 
 ## Overview
 
-DocuMind AI is an open-source engineering project designed to turn document collections into searchable knowledge. Users will be able to upload documents, ask natural-language questions, and receive answers grounded in the original source material, with traceable citations.
+DocuMind AI turns document collections into searchable knowledge: users upload
+documents, ask natural-language questions and receive answers grounded in the original
+files with document/page citations. It runs locally without paid AI APIs (Supabase
+local, Redis, Ollama, Sentence Transformers).
 
-The goal is to explore practical AI engineering beyond a simple chatbot: reliable document ingestion, tenant-aware retrieval, asynchronous workloads, reproducible infrastructure, and measurable answer quality. The default development environment is designed to run locally without paid AI APIs.
+Implemented: authentication and workspace isolation (RLS), private document storage,
+validated async ingestion (Celery/Redis transactional outbox), PostgreSQL/pgvector
+retrieval, LangGraph RAG with citation validation/abstention, SSE chat, feedback,
+observability, rate limiting, job reconciliation, evaluation harness, CI and an
+optional **study-only** AWS Terraform scaffold.
 
-## Planned capabilities
+## Quick start (local, no paid services)
 
-- Secure workspace authentication, document access and tenant isolation.
-- PDF, plain text and Markdown ingestion with processing status and retry support.
-- Semantic search using multilingual embeddings and PostgreSQL/pgvector.
-- RAG pipelines orchestrated with LangGraph, including evidence checks and source citations.
-- Local LLM inference through Ollama, with extensible provider adapters.
-- Streaming chat, conversation history and user feedback.
-- Background processing with Celery, Redis and durable job state.
-- Automated evaluation, integration tests and security regression tests.
-- Optional AWS deployment using Terraform; local development does not require cloud resources.
+Prerequisites: Docker, Supabase CLI, `uv`, Node.js 24 + pnpm, Python 3.12, and Ollama
+for real generation. No AWS, Vercel, Supabase Cloud or AI API account is required.
 
-## Technology stack
+```bash
+make bootstrap            # checks tools, creates .env from .env.example if absent
+supabase start            # local Auth/Postgres+pgvector/Storage
+make up                   # Redis (loopback; set REDIS_PORT if 6379 is taken)
+make migrate              # apply Supabase migrations
+make seed                 # generate synthetic fixtures
 
-| Layer | Planned technologies |
-| --- | --- |
-| API and validation | Python, FastAPI, Pydantic, Uvicorn |
-| AI and retrieval | LangGraph, Ollama, Sentence Transformers |
-| Persistence | PostgreSQL, pgvector, SQLAlchemy |
-| Authentication and storage | Supabase Auth, RLS, private Supabase Storage |
-| Background jobs | Celery, Redis, transactional outbox |
-| Web application | Next.js, React, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query |
-| Quality and testing | Ruff, static type checking, Pytest, Playwright |
-| Infrastructure | Docker Compose, Supabase CLI, GitHub Actions, Terraform |
-| Optional cloud | AWS ECS/Fargate, S3; Vercel personal preview |
+# in separate terminals:
+make api                  # FastAPI on 127.0.0.1:8000
+pnpm --filter @documind/web dev   # Next.js on localhost:3000
+make dispatcher           # outbox dispatcher
+make worker               # Celery ingestion worker
+# optional: make reconcile (or run python -m documind.workers.reconciler)
 
-## Target architecture
-
-```mermaid
-flowchart LR
-    U[User] --> W[Next.js web]
-    W --> AUTH[Supabase Auth]
-    W -->|Authenticated requests| API[FastAPI]
-    API -->|Authorized access| DB[(PostgreSQL + pgvector)]
-    API --> STORAGE[(Private object storage)]
-    API -->|Job + outbox| DB
-    DB --> DISPATCH[Outbox dispatcher]
-    DISPATCH --> REDIS[(Redis broker)]
-    REDIS --> WORKER[Celery worker]
-    WORKER --> STORAGE
-    WORKER --> EMB[Sentence Transformers]
-    WORKER --> DB
-    API --> GRAPH[LangGraph RAG]
-    GRAPH --> EMB
-    GRAPH -->|Tenant-scoped retrieval| DB
-    GRAPH --> LLM[Ollama local LLM]
-    GRAPH -->|Answer + verified citations| API
+# real local models (one-time downloads, free):
+ollama serve && ollama pull qwen3:4b   # or configure qwen3:8b in .env
+uv sync --directory apps/api --extra ml
 ```
 
-### Document ingestion
+Fill local Supabase keys in `.env` (from `supabase status -o env`); `.env` is ignored.
+`make bootstrap` also derives `apps/web/.env.local` from public `NEXT_PUBLIC_*` values.
+Deterministic tests/E2E use fake providers (`EMBEDDING_PROVIDER=fake`,
+`LLM_PROVIDER=fake`) and need no model downloads.
 
-1. Authenticate the user and validate workspace membership and file constraints.
-2. Store the document privately and persist an ingestion job.
-3. Dispatch the job to a background worker.
-4. Extract text, preserve page metadata, split into chunks and generate embeddings.
-5. Index chunks in pgvector and update the persistent processing status.
+## Quality and verification
 
-### Question answering
-
-1. Validate the user's access to the selected workspace and documents.
-2. Embed the question and retrieve relevant authorized passages.
-3. Construct a bounded context and generate a grounded answer.
-4. Validate source references and return citations, or report insufficient evidence.
-
-## Engineering principles
-
-- **Pragmatic modular architecture:** separate domain rules, application use cases, infrastructure adapters and HTTP interfaces without premature microservices.
-- **Security by design:** server-side authorization, RLS, private storage, input limits, secret management and adversarial document tests.
-- **Reliable processing:** idempotent jobs, bounded retries, durable state and recovery from worker failures.
-- **Grounded AI:** treat retrieved documents as untrusted data, constrain model behavior, validate citations and measure retrieval quality.
-- **Local-first:** keep inference and embeddings local by default; commercial providers and cloud deployment are optional.
-- **Reproducibility:** pinned dependencies, migrations, synthetic fixtures, documented decisions and automated quality checks.
-
-## Proposed repository structure
-
-```text
-documind-ai/
-├── apps/
-│   ├── api/                # FastAPI, RAG, domain and background workers
-│   └── web/                # Next.js application
-├── supabase/               # Local configuration, migrations and RLS tests
-├── infra/
-│   ├── compose.yaml        # Local services
-│   └── terraform/aws/      # Optional cloud infrastructure
-├── fixtures/synthetic/     # Safe demonstration documents
-├── scripts/                # Bootstrap, smoke tests and evaluation
-├── docs/                   # Architecture, ADRs and operational runbooks
-└── .github/workflows/       # Continuous integration
+```bash
+make lint          # Ruff + ESLint
+make typecheck     # mypy strict + tsc
+make test          # backend unit + frontend Vitest
+make test-integration   # real local Supabase/Redis/Storage integration + security
+make test-e2e      # Playwright full-stack flow (fake providers by default)
+make eval          # RAG evaluation with configured local providers
+make eval-fake     # deterministic RAG evaluation
+make coverage      # backend full-suite coverage report
 ```
 
-## Development roadmap
+Verified locally (2026-12-16, Apple Silicon M4 Pro 48 GB):
+- Backend 64 tests passed (51 unit, 10 integration, 3 security), coverage 82%.
+- Frontend 5 Vitest tests, build success, 1 Playwright E2E flow passed.
+- CI green on GitHub (backend, frontend, integration/security, E2E, Docker builds,
+  Terraform validation).
+- Real local RAG evaluation (5-case synthetic EN/PT dataset, `multilingual-e5-small`,
+  Ollama `qwen3:4b`): recall@k 1.0, MRR 1.0, citation validity 1.0, abstention
+  accuracy 1.0, cross-tenant results 0, p50 474 ms / p95 4059 ms. Small synthetic
+  sample; details and limitations in [`docs/evaluation.md`](docs/evaluation.md).
+- More docs: [`docs/architecture.md`](docs/architecture.md),
+  [`docs/security.md`](docs/security.md),
+  [`docs/runbooks/ingestion.md`](docs/runbooks/ingestion.md),
+  [`docs/interview-guide.md`](docs/interview-guide.md).
+
+## Terraform & AWS — optional, study-only
+
+**You do not need an AWS account to study or run this project.** Nothing is
+provisioned, no deploy/apply job exists, and CI has no cloud credentials. The
+Terraform scaffold in [`infra/terraform/aws/`](infra/terraform/aws/) documents an
+optional architecture for study: VPC/NAT, ALB, ECR, ECS Fargate (API, worker,
+dispatcher, reconciler), ElastiCache Redis (TLS), Secrets Manager, CloudWatch logs
+and least-privilege IAM, with Supabase Cloud remaining the database/auth/storage and
+Ollama external.
+
+- Learn locally with `terraform fmt` and `terraform validate` (no account needed);
+  CI runs only `fmt`, `init -backend=false` and `validate`.
+- Do **not** run `terraform apply` for study: the scaffold uses billable AWS services
+  (NAT, ALB, Fargate, ElastiCache). Vercel/Supabase Cloud deployment notes and
+  guardrails are also optional in
+  [`docs/runbooks/cloud-deploy.md`](docs/runbooks/cloud-deploy.md).
+- No Terraform state exists (`terraform state list` reports no state file).
+
+## Roadmap
 
 - [x] Phase 0 — Repository foundation, architecture decisions and local tooling
 - [x] Phase 1 — Authentication, workspace authorization and persistence
@@ -115,36 +105,21 @@ documind-ai/
 - [x] Phase 3 — Embeddings, semantic retrieval and LangGraph RAG
 - [x] Phase 4 — Web dashboard, streaming chat and source references
 - [x] Phase 5 — Security, automated evaluations, observability and CI
-- [x] Phase 6 — Optional AWS Terraform scaffold and Vercel deployment guardrails (nothing provisioned)
-
-Phase 6 is **study-only**: no Terraform apply/deploy job, no cloud credentials in CI, and no Vercel/AWS resources are created. CI runs only local validation and Docker builds.
-
-## Getting started
-
-The runnable application is not available yet. To follow development, clone the repository:
-
-```bash
-git clone https://github.com/JordaoViktor/documind-ai.git
-cd documind-ai
-```
-
-The intended local development environment will use Python with uv, Node.js with pnpm, Docker, Supabase CLI and host-native Ollama. Exact prerequisites, locked versions, bootstrap commands and demonstration instructions will be documented when the first working vertical slice is available.
-
-## Quality strategy
-
-The planned test suite covers domain behavior, API contracts, database and worker integration, cross-tenant access denial, upload validation, prompt injection resistance and end-to-end user journeys. RAG evaluations will use synthetic or appropriately licensed documents and report actual retrieval and citation metrics. No coverage, performance or deployment claims are made before verification.
+- [x] Phase 6 — Optional AWS Terraform scaffold and Vercel deployment guardrails
+      (study-only; nothing provisioned)
 
 ## Privacy and cost
 
-Local inference is the default. Documents should remain in the configured environment; hosted providers require explicit configuration. Use synthetic or licensed documents for public demonstrations, and never commit credentials or private data.
-
-The local development path is intended to require no paid services, excluding hardware and electricity. Optional cloud infrastructure and commercial AI APIs may incur charges and are not required for the MVP.
+Local inference is the default. Documents remain in the configured environment; no
+paid services are required for the local flow (excluding hardware/electricity).
+Hosted providers or cloud infrastructure require explicit configuration/approval and
+may incur charges. Never commit credentials or private data.
 
 ## License
 
-Released under the [MIT License](LICENSE). Third-party models and dependencies retain their respective licenses.
+Released under the [MIT License](LICENSE). Third-party models and dependencies retain
+their respective licenses.
 
 ## Author
 
 [Jordão Victor Pinheiro](https://github.com/JordaoViktor) — Software Engineer.
-
