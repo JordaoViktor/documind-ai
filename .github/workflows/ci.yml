@@ -73,7 +73,7 @@ jobs:
         with:
           version: "0.13.16"
           enable-cache: true
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: "2.119.0"
       - name: Start local services
@@ -109,7 +109,7 @@ jobs:
         with:
           node-version: "24.22.2"
           cache: pnpm
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: "2.119.0"
       - name: Start local services
