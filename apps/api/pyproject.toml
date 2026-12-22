@@ -21,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = [
-  "sentence-transformers>=3.3,<6",
+  "sentence-transformers>=3.3,<7",
 ]
 ocr = [
   "pillow>=10,<13",
