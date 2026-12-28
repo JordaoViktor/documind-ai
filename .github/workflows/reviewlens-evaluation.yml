@@ -1,0 +1,102 @@
+name: ReviewLens evaluation report
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  report-evaluation:
+    name: DocuMind RAG evaluation to ReviewLens
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.13.16"
+          enable-cache: true
+      - uses: supabase/setup-cli@v1
+        with:
+          version: "2.119.0"
+      - name: Start local services
+        run: |
+          supabase start
+          docker compose -f infra/compose.yaml up -d
+      - name: Write local environment
+        run: python3 scripts/ci-env.py
+      - name: Install backend dependencies
+        run: uv sync --directory apps/api --frozen
+      - name: Run deterministic RAG evaluation
+        env:
+          EMBEDDING_PROVIDER: fake
+          LLM_PROVIDER: fake
+          RETRIEVAL_MIN_SIMILARITY: "0.32"
+        run: uv run --directory apps/api python ../../scripts/evaluate.py > evaluation-report.json
+      - name: Build ReviewLens metrics
+        id: metrics
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(Path("evaluation-report.json").read_text())
+          cases = []
+          for case in report.get("cases", []):
+              if case.get("answerable"):
+                  correct = bool((case.get("recall_at_k") or 0) >= 1.0)
+              else:
+                  correct = bool((not case.get("grounded")) and not case.get("citations"))
+              cases.append({"id": case["id"], "correct": correct})
+          metrics = {
+              "correct": sum(1 for case in cases if case["correct"]),
+              "total": len(cases),
+              "cases": cases,
+              "dataset_version": report.get("dataset_version"),
+              "test_version": "documind-rag-eval-" + str(report.get("dataset_version")),
+              "environment": "github-actions-ci",
+              "unit": "cases",
+              "embedding_provider": report.get("embedding_provider"),
+              "embedding_model": report.get("embedding_model"),
+              "llm_provider": report.get("llm_provider"),
+              "llm_model": report.get("llm_model"),
+              "retrieval_recall_at_k": report.get("retrieval_recall_at_k"),
+              "retrieval_mrr": report.get("retrieval_mrr"),
+              "citation_validity_rate": report.get("citation_validity_rate"),
+              "answerable_answered_rate": report.get("answerable_answered_rate"),
+              "keyword_match_rate": report.get("keyword_match_rate"),
+              "abstention_accuracy_unanswerable": report.get(
+                  "abstention_accuracy_unanswerable"
+              ),
+              "cross_tenant_results": report.get("cross_tenant_results"),
+              "sample_size": report.get("sample_size"),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("suite_version=documind-rag-eval-" + str(report.get("dataset_version")) + "\n")
+              handle.write("metrics=" + json.dumps(metrics) + "\n")
+          print("cases", metrics["correct"], "/", metrics["total"])
+          PY
+      - name: Report evaluation to ReviewLens
+        uses: JordaoViktor/Reviewlens/.github/actions/report-evaluation@01e5270081db8379b47a6f3e61a505ddd07b6f69
+        with:
+          reviewlens_url: ${{ vars.REVIEWLENS_URL }}
+          project_id: ${{ vars.REVIEWLENS_PROJECT_ID }}
+          project_token: ${{ secrets.REVIEWLENS_PROJECT_TOKEN }}
+          repository: JordaoViktor/documind-ai
+          sha: ${{ github.event.pull_request.head.sha }}
+          run_id: ${{ github.run_id }}
+          suite_version: ${{ steps.metrics.outputs.suite_version }}
+          model: fake-deterministic (embedding=fake, llm=fake)
+          kind: search
+          metrics: ${{ steps.metrics.outputs.metrics }}
+      - name: Stop local services
+        if: always()
+        run: |
+          docker compose -f infra/compose.yaml down
+          supabase stop --no-backup

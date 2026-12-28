@@ -50,7 +50,9 @@ uv sync --directory apps/api --extra ml
 ```
 
 Fill local Supabase keys in `.env` (from `supabase status -o env`); `.env` is ignored.
-`make bootstrap` also derives `apps/web/.env.local` from public `NEXT_PUBLIC_*` values.
+`make bootstrap` creates `.env` and `apps/web/.env.local` from public `NEXT_PUBLIC_*` values
+without overwriting existing files. `make up` starts only Redis from `infra/compose.yaml`;
+Supabase, the API, dispatcher, worker and web are started by the other commands above.
 Deterministic tests/E2E use fake providers (`EMBEDDING_PROVIDER=fake`,
 `LLM_PROVIDER=fake`) and need no model downloads.
 
@@ -61,6 +63,7 @@ make lint          # Ruff + ESLint
 make typecheck     # mypy strict + tsc
 make test          # backend unit + frontend Vitest
 make test-integration   # real local Supabase/Redis/Storage integration + security
+make test-security # security regression tests only (also included in test-integration)
 make test-e2e      # Playwright full-stack flow (fake providers by default)
 make eval          # RAG evaluation with configured local providers
 make eval-fake     # deterministic RAG evaluation
