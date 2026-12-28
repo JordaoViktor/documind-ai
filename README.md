@@ -61,6 +61,7 @@ make lint          # Ruff + ESLint
 make typecheck     # mypy strict + tsc
 make test          # backend unit + frontend Vitest
 make test-integration   # real local Supabase/Redis/Storage integration + security
+make test-security # security regression tests only (also included in test-integration)
 make test-e2e      # Playwright full-stack flow (fake providers by default)
 make eval          # RAG evaluation with configured local providers
 make eval-fake     # deterministic RAG evaluation
